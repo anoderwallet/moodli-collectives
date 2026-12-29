@@ -145,3 +145,39 @@ input,select,textarea{min-height:46px;font-size:16px}
  main{margin-left:auto}
  .quickgrid{grid-template-columns:repeat(4,1fr)}
 }
+
+/* ===== Connect your Muse ===== */
+body.modalopen{overflow:hidden}
+.connectbig{min-height:52px;padding:14px 22px;font-size:16px;border-radius:12px;box-shadow:0 8px 22px rgba(1,105,79,.22)}
+.connectheronote{margin-top:10px;font-size:13px}
+.connectcard{border:1.5px solid #01694f;background:#eef6f0}
+.connectcard .name{font-size:17px}
+.connectcard .meta{font-size:13.5px;line-height:1.55;margin-top:5px}
+.publicconnect{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px;margin:18px 0 6px}
+.publicconnect h2{font-size:24px;margin:0 0 8px;color:#0e2a1e}
+.publicconnect p{margin:0;color:#44554a;line-height:1.6;max-width:610px}
+.publicconnect .connectbig{flex:none}
+.modalback{position:fixed;inset:0;z-index:100;background:rgba(10,25,18,.58);display:flex;align-items:flex-end;justify-content:center;padding:14px;overflow-y:auto}
+.modalcard{position:relative;width:100%;max-width:560px;max-height:calc(100dvh - 28px);overflow-y:auto;background:#fff;border-radius:20px;padding:24px 20px 20px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.modalcard h2{font-size:28px;margin:0 42px 6px 0;color:#0e2a1e}
+.modalclose{position:absolute;top:12px;right:12px;width:44px;height:44px;border:1px solid #dde5de;border-radius:50%;background:#fff;color:#14201a;font-size:28px;line-height:1}
+.connectlead{font-size:16px;margin:0 0 16px}
+.connectsteps{list-style:none;counter-reset:connectstep;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.connectsteps li{counter-increment:connectstep;display:grid;grid-template-columns:34px 1fr;column-gap:11px;background:#f4f6f4;border:1px solid #dde5de;border-radius:13px;padding:12px}
+.connectsteps li::before{content:counter(connectstep);grid-row:span 2;width:32px;height:32px;border-radius:50%;background:#01694f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.connectsteps b{font-size:15px;color:#0e2a1e}
+.connectsteps span{font-size:13.5px;color:#55665b;line-height:1.5;margin-top:2px}
+#connectMuseForm label{display:block;font-size:12px;font-weight:700;color:#44554a;margin:13px 0 5px}
+.connectsubmit{flex:1;min-height:52px;font-size:16px}
+.connectnote{font-size:13px;line-height:1.55;margin-top:12px}
+.connectresult{margin-top:16px;border-top:1px solid #dde5de;padding-top:4px}
+.connectresult textarea{line-height:1.5;resize:vertical}
+@media(min-width:720px){.modalback{align-items:center}.modalcard{padding:30px}}
+@media(max-width:640px){
+ .publicconnect{display:block;padding:20px}
+ .publicconnect .connectbig{width:100%;margin-top:16px}
+ .hero .connectbig{width:100%}
+ .connectsubmit{flex-basis:100%}
+ .modalback{padding:8px}
+ .modalcard{max-height:calc(100dvh - 16px);border-radius:18px;padding:22px 16px 18px}
+}
