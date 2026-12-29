@@ -250,7 +250,9 @@ views.room=function(roomId){
   <button class="btn">Send</button></form>`;
 };
 
-const brand=(small)=>`<span class="mark">o<span class="wink">o</span></span><div><strong>Moodli</strong><small>${small||"COLLECTIVES"}</small></div>`;
+const brand=(variant)=>variant==="green"
+ ?`<img class="brandlogo" src="logo.png" alt="Moodli Financial Foundation"><span class="brandsub">COLLECTIVES</span>`
+ :`<img class="brandlogo" src="logo-white.png" alt="Moodli Financial Foundation"><span class="brandsub">COLLECTIVES</span>`;
 function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home">${brand()}</a>
@@ -258,7 +260,7 @@ function publicShell(inner){
    ${loggedIn()?'<a class="btn small light" href="#dashboard">Dashboard</a>':'<a class="btn small light" href="#login">Login</a>'}
   </header>${inner}
   <footer class="pubfoot" id="contact">
-   <div class="brand">${brand()}</div>
+   <div class="brand footbrand">${brand()}</div>
    <p>Moodli Collectives — building digital products from Nigeria, for the world.</p>
    <p><a href="mailto:anoderwallet@gmail.com">anoderwallet@gmail.com</a></p>
    <p class="meta">© ${new Date().getFullYear()} Moodli Collectives · AnaCo · xyzstreettools · Startedfi</p>
@@ -267,7 +269,7 @@ function publicShell(inner){
 function homePage(){
  return publicShell(`<main class="pubmain">
   <section class="hero">
-   <p class="eyebrow">MOODLI COLLECTIVES</p>
+   <img class="herologo" src="logo.png" alt="Moodli Financial Foundation"><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Three companies.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the parent company behind AnaCo, xyzstreettools and Startedfi — digital products built lean, run daily, and improved in the open.</p>
    <div class="btnrow"><a class="btn" href="#companies">See our companies</a><a class="btn ghost" href="#about">About us</a></div>
@@ -296,7 +298,7 @@ function homePage(){
 function loginPage(){
  return publicShell(`<main class="pubmain loginwrap">
   <form class="card logincard" id="loginForm">
-   <div class="brand loginbrand">${brand()}</div>
+   <div class="brand loginbrand">${brand("green")}</div>
    <h1>CEO login</h1><p class="sub">Inner company area — authorised access only.</p>
    <label>PIN</label>
    <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">
@@ -313,6 +315,7 @@ function innerShell(view){
   <button class="btn small light" data-logout>Log out</button>
  </header>
  <nav id="drawer" class="drawer">
+  <div class="brand drawerbrand">${brand("green")}</div>
   <p class="navlabel">MAIN</p>
   <a href="#dashboard" data-view="dashboard">Dashboard</a>
   <a href="#office" data-view="office">The Office</a>

@@ -9,3 +9,6 @@ Static app (no build step), deploy folder to Vercel as-is.
 Honest limit: login is client-side MVP (PIN salted+hashed in localStorage, session in sessionStorage, data in localStorage on one device). It gates the UI, it is not real security — that needs the shared backend (Supabase) with server auth, which is also how Muses will connect live.
 
 **Virtual office (inner, behind login):** floor plan with 8 rooms — CEO Office (Boss vyson), Steve's Office (Manager), Meeting Room, Trading Floor, Store (XYZ) Room, Anoder Room, Startedfi Room, Lounge. Each room shows occupants (avatar initials + presence dot), room chat, and linked tasks (CEO Office shows approvals queue). Presence online/busy/away toggle for Boss + Steve; anyone can be moved into a room ("Join this room"). Meeting Room: schedule meetings with agenda items, start/end (moves Boss + Steve in, sets busy), notes + decisions saved. Dashboard links into the office. Office state persists in localStorage and migrates older saved data.
+
+## Branding
+Agreed Moodli identity: `logo.png` (green wordmark, transparent), `logo-white.png` (for green bars), `icon.png`/`icon-white.png` (second-o mark), `favicon.png`, `apple-touch-icon.png`, PWA `icon-192.png`/`icon-512.png` (white second-o on brand green #01694f).
