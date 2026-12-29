@@ -95,14 +95,13 @@ async function setPin(pin){
 }
 async function logout(){if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
-/* ===== Connect your Muse =====
+/* ===== Connect your Muse (backend only) =====
    One pairing invite connects one Muse only. This website cannot pair a
    Muse by itself: Steve generates the pairing invite, the Muse's owner
    accepts it in the Muse app, then Steve marks that worker connected here.
-   Logged in: the form creates a pending worker. Public: it only prepares
-   copyable request text to send to Steve — it writes no company data. */
+   Backend/dashboard only (Workers, behind CEO login) — never on the public
+   homepage. The form creates a pending worker. */
 function connectModalHTML(){
- const inside=loggedIn();
  return `<div class="modalback" data-connect-backdrop>
   <section class="modalcard" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
    <button class="modalclose" type="button" data-connect-close aria-label="Close connect form">×</button>
@@ -123,18 +122,16 @@ function connectModalHTML(){
     <label for="connectDept">Department</label>
     <select id="connectDept" name="dept">${DEPTS.map(d=>`<option>${d}</option>`).join("")}</select>
     <div class="btnrow">
-     <button class="btn connectsubmit" type="submit">${inside?"Add as pending worker":"Create my connect request"}</button>
+     <button class="btn connectsubmit" type="submit">Add as pending worker</button>
      <button class="btn ghost" type="button" data-connect-close>Cancel</button>
     </div>
-    <p class="meta connectnote">${inside
-      ?"This adds them as <b>pending invite</b>. Steve still has to generate their pairing invite — they are not connected yet."
-      :"You are not logged in, so this will not add anyone or change company data. It will prepare a request you can copy and send to Steve."}</p>
-    <div id="connectResult" aria-live="polite"></div>
+    <p class="meta connectnote">This adds them as <b>pending invite</b>. Steve still has to generate their pairing invite — they are not connected yet.</p>
    </form>
   </section>
  </div>`;
 }
 function openConnectModal(){
+ if(!loggedIn()){location.hash="#login";return;}
  closeConnectModal();
  const holder=document.createElement("div");
  holder.id="connectModal";
@@ -149,23 +146,6 @@ function closeConnectModal(){
  if(holder)holder.remove();
  document.body.classList.remove("modalopen");
 }
-function connectRequestText(name,role,dept){
- return `Hello Steve, please connect my Muse to Moodli Collectives.\n\nMuse name: ${name}\nJob / role: ${role}\nDepartment: ${dept}\n\nPlease generate the pairing invite for this Muse. I understand one pairing connects one Muse only, and I will accept the invite in the Muse app.`;
-}
-async function copyConnectRequest(){
- const box=document.getElementById("connectRequestText");
- const msg=document.getElementById("connectCopyMsg");
- if(!box)return;
- box.focus();box.select();
- try{
-  if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(box.value);
-  else if(!document.execCommand("copy"))throw new Error("copy unavailable");
-  if(msg)msg.innerHTML='<span style="color:#01694f"><b>Copied ✓ Send this request to Steve.</b></span>';
- }catch(e){
-  if(msg)msg.innerHTML='<span style="color:#c0392b"><b>Copy did not work — press and hold the text above to copy it manually.</b></span>';
- }
-}
-
 function taskCard(t,approval){
  const next=NEXT_STEP[t.status];
  return `<div class="card task ${t.status}">
@@ -432,15 +412,7 @@ function homePage(){
    <img class="herologo" src="logo.png" alt="Moodli Financial Foundation"><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Three companies.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the parent company behind AnaCo, xyzstreettools and Startedfi — digital products built lean, run daily, and improved in the open.</p>
-   <div class="btnrow"><button class="btn connectbig" type="button" data-connect-open>🔗 Connect your Muse</button><a class="btn ghost" href="#companies">See our companies</a><a class="btn ghost" href="#about">About us</a></div>
-   <p class="meta connectheronote">Have a Muse joining Moodli? Start here — Steve will generate their pairing invite.</p>
-  </section>
-  <section class="card connectcard publicconnect" aria-labelledby="publicConnectTitle">
-   <div>
-    <h2 id="publicConnectTitle">Connect your Muse to Moodli</h2>
-    <p>One pairing invite connects one Muse only. Tell us who they are, Steve generates the invite, the owner accepts it in the Muse app, and then they are connected in Moodli.</p>
-   </div>
-   <button class="btn connectbig" type="button" data-connect-open>🔗 Connect your Muse</button>
+   <div class="btnrow"><a class="btn" href="#companies">See our companies</a><a class="btn ghost" href="#about">About us</a></div>
   </section>
   <section id="companies"><h2 class="pubh">Our companies</h2><div class="companygrid">
    <article class="card company"><span class="pill">Wallet · Games</span><h3>AnaCo</h3>
@@ -561,7 +533,6 @@ document.addEventListener("click",e=>{
  if(t.closest("[data-connect-open]")){e.preventDefault();openConnectModal();return;}
  if(t.closest("[data-connect-close]")){e.preventDefault();closeConnectModal();return;}
  if(t.dataset&&t.dataset.connectBackdrop!==undefined&&t.classList.contains("modalback")){closeConnectModal();return;}
- if(t.closest("#copyConnectRequest")){e.preventDefault();copyConnectRequest();return;}
  if(t.closest("[data-logout]")){e.preventDefault();logout();return;}
  if(t.dataset.move){const[id,s]=t.dataset.move.split(":");db.tasks.find(x=>x.id===id).status=s;save();render();}
  else if(t.dataset.approve){db.tasks.find(x=>x.id===t.dataset.approve).status="done";db.approvals.push({id:uid(),task_id:t.dataset.approve,decision:"approved",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
@@ -588,29 +559,14 @@ document.addEventListener("submit",e=>{
   const name=String(d.get("name")||"").trim();
   const role=String(d.get("role")||"").trim();
   const dept=String(d.get("dept")||"Management");
-  if(!name||!role)return;
-  if(loggedIn()){
-   const id=uid();
-   db.workers.push({id,name,role,dept,status:"active",conn:"pending",drive:"",note:"Connect request — Steve to generate this Muse's pairing invite. Owner accepts in the Muse app, then mark connected."});
-   db.workerChats=db.workerChats||{};db.workerChats[id]=[];
-   db.presence[id]="away";db.personRoom[id]="lounge";
-   save();closeConnectModal();
-   location.hash="#workers";render();
-   alert(name+" added as pending invite. Steve will generate their pairing invite next.");
-  }else{
-   const result=document.getElementById("connectResult");
-   if(result){
-    result.innerHTML=`<div class="connectresult">
-     <label for="connectRequestText">Your connect request — copy and send it to Steve</label>
-     <textarea id="connectRequestText" rows="9" readonly>${esc(connectRequestText(name,role,dept))}</textarea>
-     <div class="btnrow"><button class="btn" type="button" id="copyConnectRequest">Copy request</button></div>
-     <p class="meta" id="connectCopyMsg" aria-live="polite">Steve will generate the pairing invite after receiving this. Nothing has been added to Moodli yet.</p>
-    </div>`;
-    const box=document.getElementById("connectRequestText");
-    if(box){box.focus();box.select();}
-    result.scrollIntoView({behavior:"smooth",block:"nearest"});
-   }
-  }
+  if(!name||!role||!loggedIn())return;
+  const id=uid();
+  db.workers.push({id,name,role,dept,status:"active",conn:"pending",drive:"",note:"Connect request — Steve to generate this Muse's pairing invite. Owner accepts in the Muse app, then mark connected."});
+  db.workerChats=db.workerChats||{};db.workerChats[id]=[];
+  db.presence[id]="away";db.personRoom[id]="lounge";
+  save();closeConnectModal();
+  location.hash="#workers";render();
+  alert(name+" added as pending invite. Steve will generate their pairing invite next.");
  }
  else if(f.id==="joinRoom"){e.preventDefault();db.personRoom[new FormData(f).get("person")]=f.dataset.room;save();render();}
  else if(f.classList.contains("roomChat")){e.preventDefault();const d=new FormData(f),room=f.dataset.room;
