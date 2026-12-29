@@ -1,0 +1,28 @@
+name: Extract zip to root
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['moodli-connect2.zip', '.github/workflows/extract.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and commit
+        run: |
+          set -e
+          rm -rf /tmp/extract && mkdir -p /tmp/extract
+          unzip -o moodli-connect2.zip -d /tmp/extract
+          src=/tmp/extract
+          if [ ! -f "$src/index.html" ] && [ "$(find "$src" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] && [ "$(find "$src" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1 ]; then src=$(find "$src" -mindepth 1 -maxdepth 1 -type d); fi
+          cp -a "$src"/. ./
+          rm -f moodli-connect2.zip .github/workflows/extract.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract moodli-connect2.zip to root and remove zip/workflow"
+          git push
