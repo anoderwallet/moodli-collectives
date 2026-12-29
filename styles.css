@@ -1,6 +1,7 @@
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f4f6f4;color:#14201a;font-size:15px}
 a{color:#01694f;text-decoration:none}button{font:inherit;cursor:pointer}
+.linkbtn{background:none;border:0;color:#01694f;font-weight:700;padding:4px}.linkbtn:disabled{opacity:.55;cursor:wait}
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;background:#01694f;color:#fff;padding:10px 14px}
 .iconbtn{background:none;border:0;color:#fff;font-size:20px;padding:4px}
 .brand{display:flex;align-items:center;gap:9px;flex:1}.brand strong{font-size:19px;letter-spacing:.2px;display:block;line-height:1}

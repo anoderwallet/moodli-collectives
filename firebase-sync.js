@@ -58,6 +58,21 @@
    state="signed-in";
    return session;
  }
+ async function sendPasswordReset(email){
+   try{
+     return await reqJson(
+       "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key="+
+       encodeURIComponent(cfg.apiKey),
+       {method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({requestType:"PASSWORD_RESET",email})});
+   }catch(e){
+     if(/Wrong email or password/.test(e.message))
+       throw new Error("No account found for that email.");
+     if(/INVALID_EMAIL/.test(e.message))
+       throw new Error("Enter a valid email address.");
+     throw e;
+   }
+ }
  async function refresh(){
    if(!session||!session.refresh_token)return false;
    try{
@@ -214,7 +229,7 @@
    get email(){return session?session.email:null},
    get uid(){return session?session.uid:null},
    signedIn:()=>!!session&&session.expires_at>Date.now()-86400000, // refresh attempted on use
-   signIn,signOut,ensureFresh,pull,push,queuePush,
+   signIn,sendPasswordReset,signOut,ensureFresh,pull,push,queuePush,
    _encode:encode,_decode:decode // exposed for validation tests
  };
 })();

@@ -302,11 +302,12 @@ function loginPage(){
   <form class="card logincard" id="loginForm">
    <div class="brand loginbrand">${brand("green")}</div>
    <h1>CEO login</h1><p class="sub">Inner company area — authorised access only.</p>
-   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="CEO email">
+   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="CEO email" value="anoderwallet@gmail.com">
    <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">`
    :`<label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">`}
-   <p class="meta" id="loginMsg"></p>
+   <p class="meta" id="loginMsg" aria-live="polite"></p>
    <div class="btnrow"><button class="btn" style="flex:1">Log in</button></div>
+   ${backend()?`<p class="meta" style="margin-top:12px;text-align:center"><button class="linkbtn" type="button" id="forgotPassword">Forgot password?</button></p>`:""}
    <p class="meta" style="margin-top:12px"><a href="#home">← Back to homepage</a></p>
   </form></main>`);
 }
@@ -374,6 +375,20 @@ function bind(){
    return;}
   if(await checkPin(String(f.get("pin")))){sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
   else{$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>Wrong PIN.</b></span>';lf.reset();lf.querySelector("input").focus();}};
+ const fp=$("#forgotPassword");if(fp)fp.onclick=async()=>{
+  const emailInput=lf?lf.querySelector('input[name="email"]'):null;
+  const email=(emailInput&&emailInput.value.trim())||"anoderwallet@gmail.com";
+  const msg=$("#loginMsg");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+   msg.innerHTML='<span style="color:#c0392b"><b>Enter a valid email address.</b></span>';
+   if(emailInput)emailInput.focus();return;}
+  fp.disabled=true;fp.textContent="Sending reset email…";msg.textContent="";
+  try{
+   await MoodliSync.sendPasswordReset(email);
+   msg.innerHTML='<span style="color:#01694f"><b>Password reset email sent to '+esc(email)+'. Check your inbox (and spam), set a new password, then log in here.</b></span>';
+  }catch(err){
+   msg.innerHTML='<span style="color:#c0392b"><b>'+esc(err.message)+'</b></span>';
+  }finally{fp.disabled=false;fp.textContent="Forgot password?";}};
  const cp=$("#changePin");if(cp)cp.onsubmit=async e=>{e.preventDefault();const f=new FormData(cp),msg=$("#pinMsg");
   if(!(await checkPin(String(f.get("current"))))){msg.innerHTML='<span style="color:#c0392b"><b>Current PIN is wrong.</b></span>';return;}
   if(f.get("next")!==f.get("confirm")){msg.innerHTML='<span style="color:#c0392b"><b>New PINs do not match.</b></span>';return;}
