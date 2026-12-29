@@ -43,3 +43,50 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #ccd8ce;border-ra
 .deptgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media(min-width:720px){.stats{grid-template-columns:repeat(4,1fr)}.board{grid-template-columns:repeat(4,1fr)}.deptgrid{grid-template-columns:repeat(3,1fr)}
 .drawer{transform:none;padding-top:76px}main{margin-left:250px}.bottomnav{display:none}.iconbtn{display:none}}
+
+/* public homepage + login */
+.pubtop .brand{color:#fff;flex:none}
+.pubnav{display:flex;gap:16px;flex:1;justify-content:center}
+.pubnav a{color:#fff;font-weight:600;font-size:14px;opacity:.92}
+.btn.light{background:#fff;color:#0b5e3e}
+.pubmain{max-width:920px;margin:0 auto;padding:28px 16px 40px}
+.hero{padding:34px 0 10px}
+.eyebrow{font-size:11px;letter-spacing:3px;color:#0b5e3e;font-weight:800;margin:0 0 12px}
+.hero h1{font-size:40px;line-height:1.08;margin:0 0 14px;color:#0e2a1e}
+.lead{font-size:17px;color:#44554a;line-height:1.55;max-width:620px}
+.hero .btnrow{margin-top:20px}.hero .btn{padding:13px 20px}
+.pubh{font-size:22px;margin:34px 0 14px;color:#0e2a1e}
+.companygrid{display:grid;gap:12px}
+.company h3{font-size:20px;margin:10px 0 6px}
+.company p{color:#44554a;line-height:1.55;margin:0 0 12px}
+.company a{font-weight:700}
+.aboutcard{margin-top:12px}.aboutcard .meta{font-size:14px;line-height:1.6}
+.pubfoot{background:#0b5e3e;color:#fff;padding:30px 16px;text-align:center}
+.pubfoot .brand{justify-content:center;color:#fff}
+.pubfoot a{color:#fff;font-weight:700}
+.pubfoot .meta{color:#cfe5d8}
+.loginwrap{display:flex;justify-content:center;padding-top:48px}
+.logincard{width:100%;max-width:380px;padding:24px}
+.loginbrand{color:#0b5e3e;margin-bottom:14px}
+.logincard label{display:block;font-size:12px;font-weight:700;color:#44554a;margin:12px 0 5px}
+@media(max-width:640px){.pubnav{display:none}.hero h1{font-size:32px}}
+@media(min-width:720px){.companygrid{grid-template-columns:repeat(3,1fr)}main.pubmain{margin-left:auto}}
+
+/* virtual office floor plan */
+.floorplan{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.room{display:flex;flex-direction:column;gap:3px;background:#fff;border:2px solid #cfe0d4;border-radius:14px;padding:14px;color:#14201a;min-height:118px}
+.room:active,.room:hover{border-color:#0b5e3e}
+.room.big{background:#eef6f0;border-color:#0b5e3e}
+.room.wide{grid-column:span 2}
+.roomname{font-weight:800;font-size:16px;color:#0e2a1e}
+.roomowner{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#66766b}
+.roomocc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.roomfoot{margin-top:auto;font-size:12px;color:#0b5e3e;font-weight:700;padding-top:8px}
+.personchip{display:inline-flex;align-items:center;gap:6px;background:#f4f6f4;border:1px solid #dde5de;border-radius:99px;padding:3px 10px 3px 3px;font-size:12px;font-weight:600}
+.miniav{width:22px;height:22px;border-radius:50%;background:#0b5e3e;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
+.miniav.ceoav{background:#14201a}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px;vertical-align:middle}
+.dot.online{background:#1da851}.dot.busy{background:#c0392b}.dot.away{background:#d9a400}
+.agenda{margin:4px 0 8px;padding-left:20px;color:#44554a;font-size:14px}
+form.meetingNotes label{display:block;font-size:12px;font-weight:700;color:#44554a;margin:12px 0 5px}
+@media(min-width:720px){.floorplan{grid-template-columns:repeat(4,1fr)}.room.wide{grid-column:span 2}}

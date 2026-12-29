@@ -1,5 +1,11 @@
-# Moodli Collectives — multi-Muse management MVP
+# Moodli Collectives — public homepage + inner company MVP
 CEO/Founder: Boss vyson · Manager: Steve
-Static app (no build step), deploy folder to Vercel as-is. Data in localStorage; seed: Steve (manager), Trading Muse (trainee, learns trading from Steve), Darling.
-Features: dashboard, workers (add role/department/Drive log), tasks board (todo/doing/review/done), CEO approvals (approve/reject), chat/announcements, departments, settings export/reset.
-Next: shared backend (Supabase) so Muses connect live, auth, per-worker Drive log sync.
+Static app (no build step), deploy folder to Vercel as-is.
+
+**Public (anyone):** homepage about Moodli Collectives, companies AnaCo / xyzstreettools / Startedfi, what we do, contact footer, Login button.
+**Inner (CEO login only):** dashboard, workers (add role/department/Drive log), tasks board (todo/doing/review/done), CEO approvals, chat/announcements, departments, settings export/reset, logout. Logged-out visitors never see inner pages.
+
+**Default demo PIN: 2027** — change it in Settings → CEO login after first login.
+Honest limit: login is client-side MVP (PIN salted+hashed in localStorage, session in sessionStorage, data in localStorage on one device). It gates the UI, it is not real security — that needs the shared backend (Supabase) with server auth, which is also how Muses will connect live.
+
+**Virtual office (inner, behind login):** floor plan with 8 rooms — CEO Office (Boss vyson), Steve's Office (Manager), Meeting Room, Trading Floor, Store (XYZ) Room, Anoder Room, Startedfi Room, Lounge. Each room shows occupants (avatar initials + presence dot), room chat, and linked tasks (CEO Office shows approvals queue). Presence online/busy/away toggle for Boss + Steve; anyone can be moved into a room ("Join this room"). Meeting Room: schedule meetings with agenda items, start/end (moves Boss + Steve in, sets busy), notes + decisions saved. Dashboard links into the office. Office state persists in localStorage and migrates older saved data.
