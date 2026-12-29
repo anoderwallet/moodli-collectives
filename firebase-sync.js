@@ -165,7 +165,7 @@
 
  /* db <-> rows mapping (same shape as before) */
  const rows={
-  workers:db=>db.workers.map(w=>({id:w.id,name:w.name,role:w.role,dept:w.dept,status:w.status,conn:w.conn||(w.id==="w1"?"active":"pending"),drive:w.drive||"",note:w.note||""})),
+  workers:db=>db.workers.map(w=>({id:w.id,name:w.name,role:w.role,dept:w.dept,status:w.status,conn:w.conn||(w.id==="w1"?"active":"pending"),drive:w.drive||"",note:w.note||"",avatar:w.avatar||""})),
   tasks:db=>db.tasks.map(t=>({id:t.id,title:t.title,worker:t.worker,dept:t.dept,status:t.status,priority:t.priority,note:t.note||""})),
   approvals:db=>(db.approvals||[]).map(a=>({id:a.id,task_id:a.task_id,decision:a.decision,note:a.note||"",decided_by:a.decided_by||""})),
   messages:db=>[

@@ -40,3 +40,5 @@ to real CEO email+password auth + shared data (free Spark plan):
 Security note: the apiKey in config.js is a public project identifier and
 is safe only because firestore.rules allows read/write to the CEO uid
 alone. Keep it that way — never add a catch-all `allow read, write: if true`.
+
+**3D/2D company office:** Office, room and worker pages have a persistent 3D office / 2D mode toggle. Every person and planned seat has a desk and nameplate: Boss vyson (gold CEO/Founder board), Steve (Manager), Darling (Creative Production Lead), all current workers, extra company-room workers, and vacancies across Dev (2), Trading (2), Support/Sales (1), Sales/Content (2), Tracker/Data (1). Voice Talk/Listen controls are available for the whole office, every room and every worker; browser speech recognition writes spoken messages into the relevant chat for Steve to bridge, and speech synthesis reads recent messages aloud. Microphone permission is required and recognition support varies by browser (Chrome/Android recommended); it is voice-to-chat, not a live call.

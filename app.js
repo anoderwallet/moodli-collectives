@@ -1,10 +1,10 @@
 "use strict";
 const KEY="moodli-collectives-v1";
-const DEPTS=["Management","Trading","Store (XYZ)","Wallet (Anoder)","Startedfi","Marketing/Content","Support"];
+const DEPTS=["Management","Dev","Trading","Support/Sales","Sales/Content","Tracker/Data","Store (XYZ)","Wallet (Anoder)","Startedfi"];
 const seed={
  workers:[
-  {id:"w1",name:"Steve",role:"Manager",dept:"Management",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
-  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Marketing/Content",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
+  {id:"w1",name:"Steve",role:"Manager",dept:"Management",avatar:"avatar-steve.jpg",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
+  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
  ],
  tasks:[
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
@@ -60,7 +60,7 @@ function purgeFakeWorkers(){
   if(db.personRoom[oldId]){db.personRoom["w-darling"]=db.personRoom[oldId];delete db.personRoom[oldId];}
   darling.id="w-darling";
  }
- Object.assign(darling,{name:"Darling",role:"Creative Production Lead",dept:"Marketing/Content",status:"active",conn:"connected"});
+ Object.assign(darling,{name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",status:"active",conn:"connected"});
  if(!darling.note)darling.note=seed.workers[1].note;
  if(darling.drive===undefined)darling.drive="";
  db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
@@ -95,6 +95,10 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
+const AVATAR_DEFAULTS={w1:"avatar-steve.jpg","w-darling":"avatar-darling.jpg"};
+function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
+function avatarHtml(x,cls="avatar"){const src=avatarSrc(x);return src?`<span class="${cls} photo"><img src="${esc(src)}" alt="${esc(x.name)}"></span>`:`<span class="${cls} ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>`;}
+function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
 const STATUSES=["todo","doing","review","done"];
 const STATUS_LABEL={todo:"To do",doing:"In progress",review:"Needs approval",done:"Done"};
 const NEXT_STEP={todo:["doing","▶ Start work"],doing:["review","Send for approval"],review:null,done:null};
@@ -224,7 +228,7 @@ const views={
    <a class="stat ${review.length?"alert":""}" href="#approvals"><b>${review.length}</b><span>Need approval</span></a>
    <a class="stat" href="#tasks"><b>${done}</b><span>Done</span></a>
   </div>
-  <h2>Your team</h2>${db.workers.map(w=>`<a class="card row tapcard" href="#worker-${w.id}"><div class="avatar">${initials(w.name)}</div>
+  <h2>Your team</h2>${db.workers.map(w=>`<a class="card row tapcard" href="#worker-${w.id}">${avatarHtml(w)}
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>
    ${connPill(w)}<span class="chev">›</span></a>`).join("")}
   <h2>More</h2>
@@ -243,7 +247,7 @@ const views={
    <p class="meta">One pairing invite connects one Muse only. Steve generates the invite, the owner accepts it in the Muse app, then they show here as connected.</p>
    <div class="btnrow"><button class="btn connectbig" type="button" data-connect-open>🔗 Connect your Muse</button></div>
   </div>
-  ${db.workers.map(w=>`<div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
+  ${db.workers.map(w=>`<div class="card"><div class="row">${avatarHtml(w)}
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>${connPill(w)}</div>
    ${w.note?`<p class="meta" style="margin-top:8px">${esc(w.note)}</p>`:""}
    <div class="btnrow"><a class="btn small" href="#worker-${w.id}">💬 Chat with ${esc(w.name.split(" ")[0])}</a>
@@ -292,7 +296,7 @@ const views={
  },
  chat(){
   return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Team chat","Announcements and team talk in one place.")}
-  ${db.messages.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")?"ceoav":""}">${initials(m.from)}</div>
+  ${db.messages.map(m=>`<div class="msg">${msgAvatar(m.from)}
    <div class="bubble ${m.kind==="announce"?"announce":""}"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}${m.kind==="announce"?" · announcement":""}</div>${esc(m.text)}</div></div>`).join("")}
   <form class="chatbar" id="sendMsg">
    <select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
@@ -319,6 +323,7 @@ const views={
    <p class="meta" id="pinMsg"></p>
    <div class="btnrow"><button class="btn">Change PIN</button><button class="btn ghost" type="button" data-logout>Log out</button></div>
   </form></div>`}
+  <div class="card"><div class="row">${avatarHtml({id:"boss",name:"Boss vyson"})}<div class="grow"><div class="name">Boss vyson · CEO</div><div class="meta">Your office avatar</div></div></div><label class="btn small ghost uploadbtn">📷 Upload CEO avatar<input type="file" accept="image/*" data-avatar-upload="boss" hidden></label></div>
   <div class="card"><div class="name">Data</div><p class="meta">${backend()?"Workers, tasks, chat, meetings and presence sync to Firebase ("+esc(MoodliSync.state)+"), with a local copy on this device.":"Workers, tasks and chat are stored in this browser (localStorage). Add Firebase config in config.js for the shared backend."}</p>
   <div class="btnrow"><button class="btn ghost" id="exportBtn">Export JSON</button><button class="btn danger" id="resetBtn">Reset demo data</button></div></div>`;
  }
@@ -335,30 +340,109 @@ const ROOMS=[
  {id:"startedfi",name:"Startedfi Room",owner:"Startedfi",dept:"Startedfi",desc:"Seller platform build room.",cls:""},
  {id:"lounge",name:"Lounge",owner:"Everyone",dept:"Marketing/Content",desc:"Breaks, gist, recharge. No tasks chased here.",cls:""}
 ];
+const ROOM_SCENE={ceo:"🪟 🖥️ 🛋️",steve:"🖥️ 📋 ☕",meeting:"📺 🪑 🪑 🪑",trading:"📈 🖥️ 🖥️ 📊",store:"🛒 📦 🖥️",anoder:"🎮 👛 🖥️",startedfi:"🚀 🖥️ 📦",lounge:"🛋️ ☕ 🎮"};
 const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
 const people=()=>[{id:"boss",name:"Boss vyson",role:"CEO / Founder"},...db.workers.map(w=>({id:w.id,name:w.name,role:w.role}))];
 const personById=id=>people().find(x=>x.id===id)||{id,name:"Unknown",role:""};
 const occupants=roomId=>people().filter(x=>db.personRoom[x.id]===roomId);
 const roomTasks=room=>room.id==="ceo"?db.tasks.filter(t=>t.status==="review"):db.tasks.filter(t=>t.dept===room.dept&&t.status!=="done");
 function presenceDot(id){const st=db.presence[id]||"away";return `<span class="dot ${st}" title="${st}"></span>`;}
-function personChip(x){return `<span class="personchip"><span class="miniav ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>${esc(x.name)}${presenceDot(x.id)}</span>`;}
+function personChip(x){return `<span class="personchip">${avatarHtml(x,"miniav")}${esc(x.name)}${presenceDot(x.id)}</span>`;}
+const OFFICE_MODE_KEY="moodli-office-mode";
+const officeMode=()=>{try{return localStorage.getItem(OFFICE_MODE_KEY)==="2d"?"2d":"3d"}catch(e){return "3d"}};
+function officeModeToggle(){const m=officeMode();return `<div class="modetoggle" role="group" aria-label="Office view mode">
+ <button type="button" class="${m==="3d"?"active":""}" data-office-mode="3d">🧊 3D office</button>
+ <button type="button" class="${m==="2d"?"active":""}" data-office-mode="2d">▦ 2D mode</button></div>`;}
+function deskKind(x){return x.id==="boss"?"ceo":x.id==="w1"?"manager":x.vacancy?"vacancy":"worker";}
+function deskHtml(x,extra="",showVoice=true){
+ const kind=deskKind(x);
+ const plate=x.id==="boss"?"Boss vyson<small>CEO / Founder</small>":`${esc(x.name)}<small>${esc(x.role||"")}</small>`;
+ const face=x.vacancy?`<span class="deskav vacancyav" aria-hidden="true">＋</span>`:avatarHtml(x,"deskav");
+ const voice=!showVoice?"":x.vacancy?`<a class="deskvoice" href="#workers">＋ Add Muse</a>`:
+   x.id==="boss"?`<button type="button" class="deskvoice" data-voice-listen="office">🔊 Hear office</button>`:
+   `<button type="button" class="deskvoice" data-voice-talk="worker:${x.id}">🎙 Talk</button>`;
+ return `<div class="deskunit ${kind} ${extra}" data-desk="${esc(x.id)}">
+   <div class="deskperson">${face}${x.vacancy?"":presenceDot(x.id)}</div>
+   <div class="desk3d" aria-hidden="true"><span class="monitor"></span><span class="desktop"></span><span class="deskfront"></span><span class="deskleg left"></span><span class="deskleg right"></span></div>
+   <div class="nameplate ${kind==="ceo"?"goldboard":""}">${plate}</div>${voice}</div>`;
+}
+function voiceBar(kind,id,label){
+ return `<div class="card voicecard"><div class="row"><div class="grow">
+  <div class="name">🎙 Voice talk — ${esc(label)}</div>
+  <p class="meta">Tap Talk and speak. Your words are written into this chat for Steve to bridge to the real Muse. Tap Listen to hear recent messages read aloud.</p>
+  <p class="meta voicenote">Mic note: allow microphone permission when asked. Voice recognition works best in Chrome/Android; if it is unavailable, type instead. This is voice-to-chat, not a live call, and replies come only from the real Muse.</p>
+  <p class="meta" id="voiceStatus" aria-live="polite"></p></div></div>
+  <div class="btnrow"><button type="button" class="btn" data-voice-talk="${kind}:${id}">🎙 Talk</button>
+  <button type="button" class="btn ghost" data-voice-listen="${kind}:${id}">🔊 Listen</button>
+  <button type="button" class="btn ghost" data-voice-stop>⏹ Stop voice</button></div></div>`;
+}
+const VACANCY_ROLE={"Dev":"Developer","Trading":"Trader","Support/Sales":"Support / Sales","Sales/Content":"Sales / Content","Tracker/Data":"Tracker / Data Analyst"};
+function departmentDesks(){
+ return TEAM_PLAN.map(([dept,total])=>{
+  const filled=db.workers.filter(w=>w.dept===dept);
+  const seats=[];
+  filled.slice(0,total).forEach(w=>seats.push(deskHtml(w)));
+  for(let i=filled.length;i<total;i++)seats.push(deskHtml({id:`vacancy-${dept}-${i+1}`,name:"Vacancy",role:`${VACANCY_ROLE[dept]||dept} seat ${i+1}`,vacancy:true}));
+  filled.slice(total).forEach(w=>seats.push(deskHtml(w)));
+  return `<section class="deptfloor"><div class="depthead"><div><h3>${esc(dept)}</h3><p>${Math.min(filled.length,total)}/${total} seats filled</p></div><span>${filled.length>=total?"Full team":"Hiring"}</span></div>
+   <div class="deskrow">${seats.join("")}</div></section>`;
+ }).join("");
+}
+function extraDesks(){
+ const planned=new Set(TEAM_PLAN.map(x=>x[0]));
+ const extra=db.workers.filter(w=>w.id!=="w1"&&!planned.has(w.dept));
+ if(!extra.length)return "";
+ return `<section class="deptfloor"><div class="depthead"><div><h3>Company rooms team</h3><p>XYZ · Anoder · Startedfi · Management support</p></div><span>${extra.length} in</span></div>
+ <div class="deskrow">${extra.map(w=>deskHtml(w)).join("")}</div></section>`;
+}
+function companyFloor(){
+ return `<section class="companyfloor mode-${officeMode()}">
+  <div class="floorlights" aria-hidden="true"></div>
+  <div class="execrow">
+   <div class="execoffice ceooffice"><div class="officelabel">CEO OFFICE</div>${deskHtml(personById("boss"),"execdesk")}</div>
+   <div class="execoffice manageroffice"><div class="officelabel">MANAGER'S OFFICE</div>${deskHtml(personById("w1"),"execdesk")}</div>
+  </div>
+  ${departmentDesks()}${extraDesks()}
+ </section>`;
+}
+
 function presenceControls(){
  return `<div><p class="meta">Set status for Boss / Steve — shows on the rooms above.</p>
  ${["boss","w1"].map(id=>{const x=personById(id);return `<div class="row" style="margin-top:10px"><div class="grow">${personChip(x)} <span class="meta">${esc(db.presence[id]||"away")}</span></div>
  <div class="btnrow" style="margin:0">${["online","busy","away"].map(st=>`<button class="btn small ${db.presence[id]===st?"":"ghost"}" data-presence="${id}:${st}">${st}</button>`).join("")}</div></div>`}).join("")}</div>`;
 }
 views.office=function(){
- return `${pageHead("Office","Tap a room to enter. Steve and Darling are in, boss.")}
+ const m=officeMode();
+ return `${pageHead("Office","Moodli HQ — everybody has a desk. Steve and Darling are in, boss.")}
+ ${officeModeToggle()}
+ <div class="hq mode-${m}"><div class="hqsign"><img src="logo-white.png" alt="Moodli"><span>MOODLI HQ · ${people().length} people · 8 worker seats + Steve</span></div>
+ ${companyFloor()}
+ <h2 class="hqroomshead">Rooms — tap to enter</h2>
  <div class="floorplan">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
-  return `<a class="room ${r.cls}" href="#room-${r.id}">
-   <span class="roomname">${esc(r.name)}</span><span class="roomowner">${esc(r.owner)}</span>
-   <span class="roomocc">${occ.length?occ.map(personChip).join(""):'<span class="meta">Empty</span>'}</span>
-   <span class="roomfoot">${ts.length?ts.length+" task"+(ts.length===1?"":"s")+" inside · ":""}Tap to enter →</span></a>`}).join("")}</div>
+  return `<a class="room scene ${r.cls}" href="#room-${r.id}">
+   <span class="roomwall"><span class="roomname">${esc(r.name)}</span><span class="roomowner">${esc(r.owner)}</span><span class="props">${ROOM_SCENE[r.id]||""}</span></span>
+   <span class="roomfloor">${occ.length?occ.map(x=>deskHtml(x,"roomdesk",false)).join(""):'<span class="emptyroom">Empty desk</span>'}</span>
+   <span class="roomfoot">${ts.length?ts.length+" task"+(ts.length===1?"":"s")+" inside · ":""}Tap to enter →</span></a>`}).join("")}</div></div>
+ ${voiceBar("office","hq","whole office")}
  <details class="card addbox"><summary class="addsummary">Set online / busy / away</summary>${presenceControls()}</details>
- <h2>Who is where</h2>${people().map(x=>`<div class="card row"><div class="avatar ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</div>
+ <h2>Who is where</h2>${people().map(x=>`<div class="card row">${avatarHtml(x)}
   <div class="grow"><div class="name">${esc(x.name)}${presenceDot(x.id)}</div><div class="meta">${esc(x.role)} · ${esc(db.presence[x.id]||"away")}</div></div>
-  <a class="pill" href="#room-${db.personRoom[x.id]||"lounge"}">${esc(roomById(db.personRoom[x.id]).name)}</a></div>`).join("")}`;
+  ${x.id==="boss"?'<button type="button" class="btn small ghost" data-voice-listen="office">🔊 Listen</button>':`<button type="button" class="btn small ghost" data-voice-talk="worker:${x.id}">🎙 Talk</button>`}
+  <a class="pill" href="#room-${db.personRoom[x.id]||"lounge"}">${esc(roomById(db.personRoom[x.id]).name)}</a></div>`).join("")}
+ ${orgChart()}`;
 };
+const TEAM_PLAN=[["Dev",2],["Trading",2],["Support/Sales",1],["Sales/Content",2],["Tracker/Data",1]];
+function orgChart(){
+ const filled=dept=>db.workers.filter(w=>w.dept===dept).length;
+ const slots=TEAM_PLAN.map(([d,n])=>{const f=Math.min(filled(d),n);return `<div class="orgdept"><div class="name">${d}</div><div class="meta">${f}/${n} filled · ${n-f} vacanc${n-f===1?"y":"ies"}</div><div class="slotbar">${Array.from({length:n},(_,i)=>`<span class="slot ${i<f?"full":""}">${i<f?"●":"○"}</span>`).join("")}</div></div>`}).join("");
+ return `<h2>Company structure</h2><div class="card orgchart">
+  <div class="orgtop">${avatarHtml({id:"boss",name:"Boss vyson"},"avatar bigav")}<div><div class="name">Boss vyson</div><div class="meta">CEO / Founder · final approval</div></div></div>
+  <div class="orgline"></div>
+  <div class="orgtop">${avatarHtml(personById("w1"),"avatar bigav")}<div><div class="name">Steve</div><div class="meta">Manager · assigns jobs, teaches, reports to CEO</div></div></div>
+  <div class="orgline"></div>
+  <div class="orggrid">${slots}</div>
+  <p class="meta" style="margin-top:10px">Plan: 8 workers + Steve = 9. Darling (Creative Production Lead) fills 1 Sales/Content seat. More members join as we grow.</p></div>`;
+}
 function meetingSection(){
  const live=db.meetings.find(m=>m.status==="live");
  return `<h2>Meetings</h2>
@@ -387,7 +471,10 @@ function meetingSection(){
 views.room=function(roomId){
  const r=roomById(roomId),occ=occupants(r.id),msgs=db.roomMessages[r.id]||[],ts=roomTasks(r);
  return `<p class="meta"><a href="#office">← Back to Office</a></p>
- <h1>${esc(r.name)}</h1><p class="sub">${esc(r.desc)}</p>
+ ${officeModeToggle()}
+ <div class="roomhero mode-${officeMode()}"><span class="props big">${ROOM_SCENE[r.id]||""}</span><h1>${esc(r.name)}</h1><p class="sub">${esc(r.desc)}</p>
+ <div class="deskrow roomdesks">${occ.length?occ.map(x=>deskHtml(x)).join(""):'<span class="emptyroom dark">No desk occupied yet</span>'}</div></div>
+ ${voiceBar("room",r.id,r.name)}
  <div class="card"><div class="name">In this room (${occ.length})</div>
  <div class="roomocc" style="margin-top:8px">${occ.length?occ.map(personChip).join(""):'<span class="meta">Nobody here yet.</span>'}</div>
  <form id="joinRoom" data-room="${r.id}" class="chatbar" style="margin-top:12px">
@@ -398,7 +485,7 @@ views.room=function(roomId){
  <h2>${r.id==="ceo"?"Waiting your approval":"Linked tasks"} (${ts.length})</h2>
  ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No open tasks linked to this room.</p>'}
  <h2>Room chat</h2>
- ${msgs.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")||m.from.includes("Boss")?"ceoav":""}">${initials(m.from)}</div>
+ ${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages in this room yet.</p>'}
  <form class="chatbar roomChat" data-room="${r.id}">
   <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
@@ -413,14 +500,18 @@ views.worker=function(id){
  const ts=db.tasks.filter(t=>t.worker===id);
  return `<p class="meta"><a href="#workers">← Back to Workers</a></p>
  <h1>${esc(w.name)}</h1><p class="sub">${esc(w.role)} · ${esc(w.dept)}</p>
- <div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
+ <div class="card"><div class="row">${avatarHtml(w)}
  <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":isConnected(w)?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
- ${w.id!=="w1"&&!isConnected(w)?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}</div>
+ ${w.id!=="w1"&&!isConnected(w)?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}
+ <label class="btn small ghost uploadbtn">📷 Upload avatar<input type="file" accept="image/*" data-avatar-upload="${w.id}" hidden></label></div>
+ ${officeModeToggle()}
+ <div class="workerdesk mode-${officeMode()}">${deskHtml(w,"execdesk")}</div>
+ ${voiceBar("worker",w.id,w.name)}
  <h2>${esc(w.name.split(" ")[0])}'s tasks (${ts.length})</h2>
  ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks yet. Add one from the Tasks tab below.</p>'}
  <h2>Chat with ${esc(w.name)}</h2>
  <p class="meta" style="margin-bottom:10px">Messages here are bridged by Steve to the real ${esc(w.name)}. Replies appear only when the real Muse responds — nothing is faked.</p>
- ${msgs.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")||m.from.includes("Boss")?"ceoav":""}">${initials(m.from)}</div>
+ ${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages yet.</p>'}
  <form class="chatbar workerChat" data-worker="${w.id}">
   <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
@@ -582,8 +673,53 @@ document.addEventListener("click",e=>{
 });
 
 /* office interactions */
+let voiceRec=null;
+function voiceStatus(msg){const el=$("#voiceStatus");if(el)el.textContent=msg;}
+function speakText(text){
+ if(!("speechSynthesis" in window)){voiceStatus("Speech playback is not supported in this browser.");return;}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);u.lang="en-NG";u.rate=1;
+ speechSynthesis.speak(u);voiceStatus("Reading aloud…");
+}
+function voiceListen(target){
+ const [kind,id]=String(target||"office").split(":");
+ let text="";
+ if(kind==="room"){const msgs=(db.roomMessages[id]||[]).slice(-4);text=msgs.length?msgs.map(m=>m.from+" says: "+m.text).join(". "):"No messages in this room yet.";}
+ else if(kind==="worker"){const w=db.workers.find(x=>x.id===id);const msgs=((db.workerChats||{})[id]||[]).slice(-4);text=msgs.length?msgs.map(m=>m.from+" says: "+m.text).join(". "):`No messages with ${w?w.name:"this worker"} yet.`;}
+ else text=`Moodli office. Boss vyson is CEO. Steve is manager. Darling leads creative production. ${people().length} people are in the company, with eight worker seats planned.`;
+ speakText(text);
+}
+function postVoiceMessage(target,text){
+ const [kind,id]=String(target||"").split(":");
+ const at=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+ if(kind==="room"){db.roomMessages[id]=db.roomMessages[id]||[];db.roomMessages[id].push({id:uid(),from:"Boss vyson (CEO)",text,at});}
+ else if(kind==="worker"){db.workerChats=db.workerChats||{};db.workerChats[id]=db.workerChats[id]||[];db.workerChats[id].push({id:uid(),from:"Boss vyson (CEO)",text,at});}
+ else {db.messages.push({id:uid(),from:"Boss vyson (CEO)",text,kind:"chat",at});}
+ save();render();speakText("Voice message saved. Steve will bridge it.");
+}
+function voiceTalk(target){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){voiceStatus("Voice recognition is not available here. Use Chrome on Android and allow the microphone, or type your message.");return;}
+ try{
+  if(voiceRec)voiceRec.stop();
+  voiceRec=new SR();voiceRec.lang="en-NG";voiceRec.interimResults=true;voiceRec.maxAlternatives=1;
+  let finalText="";
+  voiceRec.onstart=()=>voiceStatus("🎙 Listening… speak now.");
+  voiceRec.onresult=e=>{let interim="";for(const r of e.results){if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}voiceStatus("Heard: "+(finalText||interim));};
+  voiceRec.onerror=e=>voiceStatus("Mic problem: "+(e.error||"not allowed")+". Allow microphone permission and try again.");
+  voiceRec.onend=()=>{const text=finalText.trim();if(text)postVoiceMessage(target,text);else voiceStatus("No speech heard. Tap Talk and try again.");};
+  voiceRec.start();
+ }catch(err){voiceStatus("Could not start the microphone. Allow mic permission and try again.");}
+}
 document.addEventListener("click",e=>{
  const t=e.target;
+ const modeBtn=t.closest("[data-office-mode]");
+ if(modeBtn){try{localStorage.setItem(OFFICE_MODE_KEY,modeBtn.dataset.officeMode)}catch(err){}render();return;}
+ const talkBtn=t.closest("[data-voice-talk]");
+ if(talkBtn){e.preventDefault();voiceTalk(talkBtn.dataset.voiceTalk);return;}
+ const listenBtn=t.closest("[data-voice-listen]");
+ if(listenBtn){e.preventDefault();voiceListen(listenBtn.dataset.voiceListen);return;}
+ if(t.closest("[data-voice-stop]")){if(voiceRec)try{voiceRec.stop()}catch(err){}if("speechSynthesis" in window)speechSynthesis.cancel();voiceStatus("Voice stopped.");return;}
  if(t.dataset.presence){const[id,st]=t.dataset.presence.split(":");db.presence[id]=st;save();render();}
  else if(t.dataset.startmeeting){const m=db.meetings.find(x=>x.id===t.dataset.startmeeting);m.status="live";db.personRoom.boss="meeting";db.personRoom.w1="meeting";db.presence.boss="busy";db.presence.w1="busy";save();render();}
  else if(t.dataset.endmeeting){const m=db.meetings.find(x=>x.id===t.dataset.endmeeting);m.status="ended";db.presence.boss="online";db.presence.w1="online";save();render();}
@@ -620,6 +756,11 @@ document.addEventListener("submit",e=>{
   m.notes=d.get("notes");m.decisions=d.get("decisions");save();render();alert("Meeting notes saved.");}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeConnectModal();});
+document.addEventListener("change",e=>{const inp=e.target.closest("[data-avatar-upload]");if(!inp||!inp.files[0])return;
+ const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");const s=Math.min(img.width,img.height);x.drawImage(img,(img.width-s)/2,0,s,s,0,0,256,256);
+  const url=c.toDataURL("image/jpeg",0.85);const id=inp.dataset.avatarUpload;
+  if(id==="boss")db.bossAvatar=url;else{const w=db.workers.find(v=>v.id===id);if(w)w.avatar=url;}
+  save();render();};img.src=URL.createObjectURL(inp.files[0]);});
 addEventListener("hashchange",render);
 render();
 if(backend()&&MoodliSync.signedIn()){(async()=>{try{
