@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Moodli Collectives</title>
+<meta name="theme-color" content="#0b5e3e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<header class="topbar">
+  <button id="menuBtn" class="iconbtn" aria-label="Menu">☰</button>
+  <div class="brand"><span class="mark">o<span class="wink">o</span></span><div><strong>Moodli</strong><small>COLLECTIVES</small></div></div>
+  <div class="ceo"><span>CEO</span><strong>Boss vyson</strong></div>
+</header>
+<nav id="drawer" class="drawer">
+  <p class="navlabel">MAIN</p>
+  <a href="#dashboard" data-view="dashboard">Dashboard</a>
+  <a href="#workers" data-view="workers">Workers</a>
+  <a href="#tasks" data-view="tasks">Tasks board</a>
+  <a href="#approvals" data-view="approvals">Approvals <b id="apprBadge" class="badge"></b></a>
+  <a href="#chat" data-view="chat">Chat room</a>
+  <p class="navlabel">ORGANISATION</p>
+  <a href="#departments" data-view="departments">Departments</a>
+  <a href="#settings" data-view="settings">Settings</a>
+  <div class="drawerfoot">Steve · Manager<br><small>Reports to Boss vyson, CEO</small></div>
+</nav>
+<div id="scrim" class="scrim"></div>
+<main id="app"></main>
+<nav class="bottomnav">
+  <a href="#dashboard" data-view="dashboard">Home</a>
+  <a href="#workers" data-view="workers">Workers</a>
+  <a href="#tasks" data-view="tasks">Tasks</a>
+  <a href="#approvals" data-view="approvals">Approve</a>
+  <a href="#chat" data-view="chat">Chat</a>
+</nav>
+<script src="app.js"></script>
+</body></html>
