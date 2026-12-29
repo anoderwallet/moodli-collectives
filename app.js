@@ -59,6 +59,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
 const STATUSES=["todo","doing","review","done"];
+const STATUS_LABEL={todo:"To do",doing:"In progress",review:"Needs approval",done:"Done"};
+const NEXT_STEP={todo:["doing","▶ Start work"],doing:["review","Send for approval"],review:null,done:null};
+const pageHead=(title,sub,action="")=>`<div class="pagehead"><div class="grow"><h1>${title}</h1><p class="sub">${sub}</p></div>${action}</div>`;
 const connPill=w=>w.id==="w1"||w.conn==="active"?'<span class="pill done">connected</span>':'<span class="pill review">pending invite</span>';
 /* --- CEO login gate (MVP, client-side only) ---
    Default demo PIN: 2027 — change it in Settings after first login.
@@ -94,95 +97,124 @@ async function logout(){if(backend())await MoodliSync.signOut();sessionStorage.r
 
 
 function taskCard(t,approval){
+ const next=NEXT_STEP[t.status];
  return `<div class="card task ${t.status}">
   <div class="row"><div class="grow"><div class="name">${esc(t.title)}</div>
   <div class="meta">${esc(workerName(t.worker))} · ${esc(t.dept)}</div></div>
-  <span class="pill ${t.status}">${t.status}</span>${t.priority==="high"?'<span class="pill high">high</span>':""}</div>
+  <span class="pill ${t.status}">${STATUS_LABEL[t.status]}</span>${t.priority==="high"?'<span class="pill high">urgent</span>':""}</div>
   ${t.note?`<p class="meta" style="margin-top:8px">${esc(t.note)}</p>`:""}
   <div class="btnrow">
-   ${approval?`<button class="btn small" data-approve="${t.id}">✓ Approve</button><button class="btn small danger" data-reject="${t.id}">Reject</button>`:""}
-   ${STATUSES.filter(s=>s!==t.status).map(s=>`<button class="btn small ghost" data-move="${t.id}:${s}">${s}</button>`).join("")}
-   <button class="btn small ghost" data-deltask="${t.id}">Delete</button>
+   ${approval?`<button class="btn" data-approve="${t.id}">✓ Approve</button><button class="btn danger" data-reject="${t.id}">Send back</button>`
+     :next?`<button class="btn small" data-move="${t.id}:${next[0]}">${next[1]}</button>`:""}
+   <details class="more"><summary>More</summary><div class="btnrow">
+    ${STATUSES.filter(x=>x!==t.status).map(x=>`<button class="btn small ghost" data-move="${t.id}:${x}">Move to ${STATUS_LABEL[x]}</button>`).join("")}
+    <button class="btn small ghost" data-deltask="${t.id}">Delete task</button>
+   </div></details>
   </div></div>`;
 }
 const views={
  dashboard(){
-  const review=db.tasks.filter(t=>t.status==="review").length;
+  const review=db.tasks.filter(t=>t.status==="review");
+  const open=db.tasks.filter(t=>t.status!=="done").length;
   const done=db.tasks.filter(t=>t.status==="done").length;
-  return `<h1>Dashboard</h1><p class="sub">Boss vyson, CEO/Founder · Steve, Manager</p>
-  <div class="stats">
-   <div class="stat"><b>${db.workers.length}</b><span>Workers (Muses)</span></div>
-   <div class="stat"><b>${db.tasks.filter(t=>t.status!=="done").length}</b><span>Open tasks</span></div>
-   <div class="stat ${review?"alert":""}"><b>${review}</b><span>Waiting your approval</span></div>
-   <div class="stat"><b>${done}</b><span>Done</span></div>
+  return `${pageHead("Home","Welcome back, Boss vyson. Steve is managing the team.")}
+  ${review.length?`<div class="card alertcard"><div class="name">⚠️ ${review.length} task${review.length===1?"":"s"} waiting for your approval</div>
+   <p class="meta">Tap Approvals below, or open it here.</p>
+   <div class="btnrow"><a class="btn" href="#approvals">Review now →</a></div></div>`
+   :`<div class="card okcard"><div class="name">✓ Nothing waiting for you</div><p class="meta">No approvals pending. Clean desk, boss.</p></div>`}
+  <h2>Quick actions</h2>
+  <div class="quickgrid">
+   <a class="quick" href="#tasks"><span>＋</span>Add a task</a>
+   <a class="quick" href="#workers"><span>👤</span>Add a worker</a>
+   <a class="quick" href="#office"><span>🏢</span>Enter the office</a>
+   <a class="quick" href="#chat"><span>💬</span>Team chat</a>
   </div>
-  <h2>The Office</h2><div class="card"><div class="roomocc">${people().map(x=>personChip(x)).join("")}</div>
-  <p class="meta" style="margin-top:8px">Boss in ${esc(roomById(db.personRoom.boss).name)} · Steve in ${esc(roomById(db.personRoom.w1).name)}</p>
-  <div class="btnrow"><a class="btn small" href="#office">Enter the office</a><a class="btn small ghost" href="#room-meeting">Meeting Room</a></div></div>
-  <h2>Needs approval</h2>${db.tasks.filter(t=>t.status==="review").map(t=>taskCard(t,true)).join("")||'<p class="empty">Nothing waiting. Clean desk, boss.</p>'}
-  <h2>Team</h2>${db.workers.map(w=>`<div class="card row"><div class="avatar ${w.status==="training"?"trainee":""}">${initials(w.name)}</div>
+  <h2>Company at a glance</h2>
+  <div class="stats">
+   <a class="stat" href="#workers"><b>${db.workers.length}</b><span>Workers</span></a>
+   <a class="stat" href="#tasks"><b>${open}</b><span>Open tasks</span></a>
+   <a class="stat ${review.length?"alert":""}" href="#approvals"><b>${review.length}</b><span>Need approval</span></a>
+   <a class="stat" href="#tasks"><b>${done}</b><span>Done</span></a>
+  </div>
+  <h2>Your team</h2>${db.workers.map(w=>`<a class="card row tapcard" href="#worker-${w.id}"><div class="avatar">${initials(w.name)}</div>
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>
-   ${connPill(w)}</div>`).join("")}`;
+   ${connPill(w)}<span class="chev">›</span></a>`).join("")}
+  <h2>More</h2>
+  <div class="card menulist">
+   <a href="#chat">💬 Team chat & announcements <span class="chev">›</span></a>
+   <a href="#departments">🗂 Departments <span class="chev">›</span></a>
+   <a href="#settings">⚙️ Settings <span class="chev">›</span></a>
+   <a href="#home">🌐 View public website <span class="chev">›</span></a>
+   <a href="#" data-logout>↩ Log out <span class="chev">›</span></a>
+  </div>`;
  },
  workers(){
-  return `<h1>Workers</h1><p class="sub">Only real Muses here: role, department, own Drive log — replaceable anytime.</p>
-  ${db.workers.map(w=>`<div class="card"><div class="row"><div class="avatar ${w.status==="training"?"trainee":""}">${initials(w.name)}</div>
+  return `${pageHead("Workers","Your real team. Only real Muses — no fake workers.",'<button class="btn" id="addWorkerBtn">＋ Add worker</button>')}
+  ${db.workers.map(w=>`<div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>${connPill(w)}</div>
    ${w.note?`<p class="meta" style="margin-top:8px">${esc(w.note)}</p>`:""}
-   <p class="meta" style="margin-top:6px">Drive log: ${w.drive?`<a href="${esc(w.drive)}" target="_blank" rel="noopener">open folder</a>`:"not set yet"}</p>
-   <div class="btnrow"><a class="btn small" href="#worker-${w.id}">Chat room</a>
-   ${w.id!=="w1"&&w.conn!=="active"?`<button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button>`:""}
-   <button class="btn small ghost" data-setdrive="${w.id}">Set Drive link</button>
-   ${w.id!=="w1"?`<button class="btn small ghost" data-delworker="${w.id}">Remove</button>`:""}</div></div>`).join("")}
-  <h2>Add a real Muse</h2>
-  <div class="card"><div class="name">How a real Muse joins</div>
-   <p class="meta" style="margin-top:6px">1. You add them here with name, role and department — they start as <b>pending invite</b>.<br>
-   2. Steve sends them a <b>Muse Network invite</b>; their owner accepts it.<br>
-   3. Once accepted, mark them <b>connected</b> here. Steve, as manager, then bridges their tasks, chat and approvals into Moodli — messages in their chat room go through Steve to the real Muse, and replies only appear when the real Muse actually responds. No fake replies, ever.</p></div>
+   <div class="btnrow"><a class="btn small" href="#worker-${w.id}">💬 Chat with ${esc(w.name.split(" ")[0])}</a>
+   ${w.id!=="w1"&&w.conn!=="active"?`<button class="btn small" data-markconnected="${w.id}">✓ Invite accepted</button>`:""}
+   <details class="more"><summary>More</summary><div class="btnrow">
+    <button class="btn small ghost" data-setdrive="${w.id}">Set Drive log link</button>
+    ${w.drive?`<a class="btn small ghost" href="${esc(w.drive)}" target="_blank" rel="noopener">Open Drive log</a>`:""}
+    ${w.id!=="w1"?`<button class="btn small ghost" data-delworker="${w.id}">Remove worker</button>`:""}
+   </div><p class="meta" style="margin-top:6px">Drive log: ${w.drive?"set ✓":"not set yet"} — each worker keeps their own log so anyone is replaceable.</p></details>
+   </div></div>`).join("")}
+  <h2 id="addWorkerBox">Add a real Muse</h2>
+  <div class="card"><div class="name">How it works</div>
+   <p class="meta steps"><b>1.</b> Fill the form below — they start as <b>pending invite</b>.<br>
+   <b>2.</b> Steve sends them a <b>Muse Network invite</b>; their owner accepts.<br>
+   <b>3.</b> Tap <b>“✓ Invite accepted”</b> on their card. Steve then bridges their tasks and chat in here. No fake replies, ever.</p></div>
   <form class="card" id="addWorker">
-   <label>Name</label><input name="name" required placeholder="Real Muse's name">
-   <label>Role</label><input name="role" required placeholder="e.g. Content worker">
+   <label>Worker name</label><input name="name" required placeholder="Real Muse's name">
+   <label>Job / role</label><input name="role" required placeholder="e.g. Content worker">
    <label>Department</label><select name="dept">${DEPTS.map(d=>`<option>${d}</option>`).join("")}</select>
-   <label>Connection</label><select name="conn"><option value="pending">Pending invite — Steve to send Muse Network invite</option><option value="active">Already connected on Muse Network</option></select>
-   <label>Drive log link</label><input name="drive" placeholder="https://drive.google.com/...">
-   <label>Note</label><textarea name="note" rows="2" placeholder="Duties, replaceable handover note"></textarea>
-   <div class="btnrow"><button class="btn">Add real Muse</button></div></form>`;
+   <label>Invite status</label><select name="conn"><option value="pending">Not invited yet — Steve will send the invite</option><option value="active">Already connected on Muse Network</option></select>
+   <label>Drive log link (optional)</label><input name="drive" placeholder="https://drive.google.com/...">
+   <label>Note (optional)</label><textarea name="note" rows="2" placeholder="What will they handle?"></textarea>
+   <div class="btnrow"><button class="btn" style="flex:1">Add worker</button></div></form>`;
  },
  tasks(){
-  return `<h1>Tasks board</h1><p class="sub">Steve assigns, workers move tasks, CEO approves at review.</p>
-  <form class="card" id="addTask">
-   <label>Task</label><input name="title" required placeholder="What needs doing?">
-   <label>Assign to</label><select name="worker">${db.workers.map(w=>`<option value="${w.id}">${esc(w.name)} — ${esc(w.role)}</option>`).join("")}</select>
+  return `${pageHead("Tasks","Give work to the team and follow it to done.")}
+  <details class="card addbox" ${db.tasks.length?"":"open"}><summary class="addsummary">＋ Add a new task</summary>
+  <form id="addTask">
+   <label>What needs doing?</label><input name="title" required placeholder="e.g. Post today's XYZ promo">
+   <label>Who should do it?</label><select name="worker">${db.workers.map(w=>`<option value="${w.id}">${esc(w.name)} — ${esc(w.role)}</option>`).join("")}</select>
    <label>Department</label><select name="dept">${DEPTS.map(d=>`<option>${d}</option>`).join("")}</select>
-   <label>Priority</label><select name="priority"><option>normal</option><option>high</option></select>
-   <label>Note</label><textarea name="note" rows="2"></textarea>
-   <div class="btnrow"><button class="btn">Assign task</button></div></form>
-  <div class="board">${STATUSES.map(s=>`<div class="col"><h3>${s} (${db.tasks.filter(t=>t.status===s).length})</h3>
-   ${db.tasks.filter(t=>t.status===s).map(t=>taskCard(t,s==="review")).join("")||'<p class="empty">Empty</p>'}</div>`).join("")}</div>`;
+   <label>Priority</label><select name="priority"><option value="normal">Normal</option><option value="high">Urgent</option></select>
+   <label>Note (optional)</label><textarea name="note" rows="2"></textarea>
+   <div class="btnrow"><button class="btn" style="flex:1">Assign task</button></div></form></details>
+  ${STATUSES.map(st=>{const list=db.tasks.filter(t=>t.status===st);return `
+   <h2>${STATUS_LABEL[st]} (${list.length})</h2>
+   ${list.map(t=>taskCard(t,st==="review")).join("")||'<p class="empty">Nothing here.</p>'}`}).join("")}`;
  },
  approvals(){
   const list=db.tasks.filter(t=>t.status==="review");
-  return `<h1>Approvals</h1><p class="sub">CEO desk — approve or reject finished work.</p>
-  ${list.map(t=>taskCard(t,true)).join("")||'<p class="empty">Nothing waiting for approval.</p>'}`;
+  return `${pageHead("Approvals","Finished work waiting for your word, boss.")}
+  ${list.length?`<p class="sub">Tap <b>✓ Approve</b> to accept, or <b>Send back</b> if it needs redoing.</p>
+  ${list.map(t=>taskCard(t,true)).join("")}`
+  :`<div class="card okcard"><div class="name">✓ All clear</div><p class="meta">Nothing is waiting for your approval right now.</p>
+    <div class="btnrow"><a class="btn" href="#tasks">See tasks →</a></div></div>`}`;
  },
  chat(){
-  return `<h1>Chat room</h1><p class="sub">Announcements + team talk. All workers see this room.</p>
+  return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Team chat","Announcements and team talk in one place.")}
   ${db.messages.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")?"ceoav":""}">${initials(m.from)}</div>
    <div class="bubble ${m.kind==="announce"?"announce":""}"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}${m.kind==="announce"?" · announcement":""}</div>${esc(m.text)}</div></div>`).join("")}
   <form class="chatbar" id="sendMsg">
-   <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
-   <input name="text" required placeholder="Message the team...">
+   <select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+   <input name="text" required placeholder="Write a message...">
    <button class="btn">Send</button></form>
   <label style="font-size:13px;display:block;margin-top:10px"><input type="checkbox" id="announceChk" style="width:auto"> Post as announcement</label>`;
  },
  departments(){
-  return `<h1>Departments</h1><p class="sub">Workers split by department. Steve manages across all.</p>
+  return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Departments","Who works where. Steve manages across all of them.")}
   <div class="deptgrid">${DEPTS.map(d=>{const ws=db.workers.filter(w=>w.dept===d),ts=db.tasks.filter(t=>t.dept===d&&t.status!=="done");
    return `<div class="card"><div class="name">${d}</div><div class="meta">${ws.length} worker${ws.length===1?"":"s"} · ${ts.length} open task${ts.length===1?"":"s"}</div>
    <div class="meta" style="margin-top:6px">${ws.map(w=>esc(w.name)).join(", ")||"—"}</div></div>`}).join("")}</div>`;
  },
  settings(){
-  return `<h1>Settings</h1><p class="sub">Moodli Collectives · MVP, data saved on this device.</p>
+  return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Settings","Your account and app data.")}
   <div class="card"><div class="name">Organisation</div><p class="meta">CEO/Founder: Boss vyson<br>Manager: Steve<br>Every worker keeps a separate Drive log so anyone is replaceable.</p></div>
   ${backend()?`<div class="card"><div class="name">CEO login (Firebase)</div><p class="meta">Signed in as ${esc(MoodliSync.email||"")}. Backend: ${esc(MoodliSync.state)}. Data syncs to Firestore; every collection is locked to the CEO account by Firestore rules.</p><div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`:`<div class="card"><div class="name">CEO login</div>
   ${usingDefaultPin()?'<p class="meta" style="color:#c0392b"><b>You are still using the default demo PIN. Change it now.</b></p>':'<p class="meta">PIN changed from the default.</p>'}
@@ -218,18 +250,18 @@ const roomTasks=room=>room.id==="ceo"?db.tasks.filter(t=>t.status==="review"):db
 function presenceDot(id){const st=db.presence[id]||"away";return `<span class="dot ${st}" title="${st}"></span>`;}
 function personChip(x){return `<span class="personchip"><span class="miniav ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>${esc(x.name)}${presenceDot(x.id)}</span>`;}
 function presenceControls(){
- return `<div class="card"><div class="name">Presence</div><p class="meta">Set status for Boss / Steve — shows on the floor plan.</p>
+ return `<div><p class="meta">Set status for Boss / Steve — shows on the rooms above.</p>
  ${["boss","w1"].map(id=>{const x=personById(id);return `<div class="row" style="margin-top:10px"><div class="grow">${personChip(x)} <span class="meta">${esc(db.presence[id]||"away")}</span></div>
  <div class="btnrow" style="margin:0">${["online","busy","away"].map(st=>`<button class="btn small ${db.presence[id]===st?"":"ghost"}" data-presence="${id}:${st}">${st}</button>`).join("")}</div></div>`}).join("")}</div>`;
 }
 views.office=function(){
- return `<h1>The Office</h1><p class="sub">Moodli Collectives HQ — tap a room to enter. For now it's you and me, boss.</p>
+ return `${pageHead("Office","Tap a room to enter. For now it's you and me, boss.")}
  <div class="floorplan">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
   return `<a class="room ${r.cls}" href="#room-${r.id}">
    <span class="roomname">${esc(r.name)}</span><span class="roomowner">${esc(r.owner)}</span>
    <span class="roomocc">${occ.length?occ.map(personChip).join(""):'<span class="meta">Empty</span>'}</span>
-   <span class="roomfoot">${ts.length} open task${ts.length===1?"":"s"} · Enter →</span></a>`}).join("")}</div>
- ${presenceControls()}
+   <span class="roomfoot">${ts.length?ts.length+" task"+(ts.length===1?"":"s")+" inside · ":""}Tap to enter →</span></a>`}).join("")}</div>
+ <details class="card addbox"><summary class="addsummary">Set online / busy / away</summary>${presenceControls()}</details>
  <h2>Who is where</h2>${people().map(x=>`<div class="card row"><div class="avatar ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</div>
   <div class="grow"><div class="name">${esc(x.name)}${presenceDot(x.id)}</div><div class="meta">${esc(x.role)} · ${esc(db.presence[x.id]||"away")}</div></div>
   <a class="pill" href="#room-${db.personRoom[x.id]||"lounge"}">${esc(roomById(db.personRoom[x.id]).name)}</a></div>`).join("")}`;
@@ -241,7 +273,7 @@ function meetingSection(){
  ${db.meetings.map(m=>`<div class="card">
   <div class="row"><div class="grow"><div class="name">${esc(m.title)}</div>
   <div class="meta">${m.when?esc(m.when.replace("T"," "))+" · ":""}${esc(m.attendees)}</div></div>
-  <span class="pill ${m.status==="live"?"review":m.status==="ended"?"done":"doing"}">${m.status}</span></div>
+  <span class="pill ${m.status==="live"?"review":m.status==="ended"?"done":"doing"}">${m.status==="live"?"Live now":m.status==="ended"?"Ended":"Scheduled"}</span></div>
   ${m.agenda.length?`<p class="meta" style="margin-top:8px"><b>Agenda</b></p><ul class="agenda">${m.agenda.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}
   <form class="meetingNotes" data-meeting="${m.id}">
    <label>Notes</label><textarea name="notes" rows="3" placeholder="What was discussed...">${esc(m.notes)}</textarea>
@@ -261,7 +293,7 @@ function meetingSection(){
 }
 views.room=function(roomId){
  const r=roomById(roomId),occ=occupants(r.id),msgs=db.roomMessages[r.id]||[],ts=roomTasks(r);
- return `<p class="meta"><a href="#office">← Floor plan</a></p>
+ return `<p class="meta"><a href="#office">← Back to Office</a></p>
  <h1>${esc(r.name)}</h1><p class="sub">${esc(r.desc)}</p>
  <div class="card"><div class="name">In this room (${occ.length})</div>
  <div class="roomocc" style="margin-top:8px">${occ.length?occ.map(personChip).join(""):'<span class="meta">Nobody here yet.</span>'}</div>
@@ -283,17 +315,17 @@ views.room=function(roomId){
 
 views.worker=function(id){
  const w=db.workers.find(x=>x.id===id);
- if(!w)return `<h1>Worker not found</h1><p class="sub"><a href="#workers">← Workers</a></p>`;
+ if(!w)return `<h1>Worker not found</h1><p class="sub"><a href="#workers">← Back to Workers</a></p>`;
  const msgs=(db.workerChats||{})[id]||[];
  const ts=db.tasks.filter(t=>t.worker===id);
- return `<p class="meta"><a href="#workers">← Workers</a></p>
+ return `<p class="meta"><a href="#workers">← Back to Workers</a></p>
  <h1>${esc(w.name)}</h1><p class="sub">${esc(w.role)} · ${esc(w.dept)}</p>
  <div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
  <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":w.conn==="active"?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
  ${w.id!=="w1"&&w.conn!=="active"?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}</div>
- <h2>Assigned tasks (${ts.length})</h2>
- ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks assigned yet. Assign from the Tasks board.</p>'}
- <h2>Chat room — ${esc(w.name)}</h2>
+ <h2>${esc(w.name.split(" ")[0])}'s tasks (${ts.length})</h2>
+ ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks yet. Add one from the Tasks tab below.</p>'}
+ <h2>Chat with ${esc(w.name)}</h2>
  <p class="meta" style="margin-bottom:10px">Messages here are bridged by Steve to the real ${esc(w.name)}. Replies appear only when the real Muse responds — nothing is faked.</p>
  ${msgs.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")||m.from.includes("Boss")?"ceoav":""}">${initials(m.from)}</div>
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages yet.</p>'}
@@ -310,7 +342,7 @@ function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home">${brand()}</a>
    <nav class="pubnav"><a href="#home">Home</a><a href="#companies">Companies</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-   ${loggedIn()?'<a class="btn small light" href="#dashboard">Dashboard</a>':'<a class="btn small light" href="#login">Login</a>'}
+   ${loggedIn()?'<a class="btn small light" href="#dashboard">Open app</a>':'<a class="btn small light" href="#login">Login</a>'}
   </header>${inner}
   <footer class="pubfoot" id="contact">
    <div class="brand footbrand">${brand()}</div>
@@ -363,37 +395,18 @@ function loginPage(){
   </form></main>`);
 }
 function innerShell(view){
+ const tab=(hash,icon,label)=>`<a href="#${hash}" data-view="${hash}"><span class="navicon">${icon}</span>${label}${hash==="approvals"?'<b id="apprBadge" class="badge navbadge"></b>':""}</a>`;
  return `<header class="topbar">
-  <button id="menuBtn" class="iconbtn" aria-label="Menu">☰</button>
-  <div class="brand">${brand()}</div>
+  <a class="brand" href="#dashboard">${brand()}</a>
   <div class="ceo"><span>CEO</span><strong>Boss vyson</strong></div>
-  <button class="btn small light" data-logout>Log out</button>
  </header>
- <nav id="drawer" class="drawer">
-  <div class="brand drawerbrand">${brand("green")}</div>
-  <p class="navlabel">MAIN</p>
-  <a href="#dashboard" data-view="dashboard">Dashboard</a>
-  <a href="#office" data-view="office">The Office</a>
-  <a href="#room-meeting" data-view="room-meeting">Meeting Room</a>
-  <a href="#workers" data-view="workers">Workers</a>
-  <a href="#tasks" data-view="tasks">Tasks board</a>
-  <a href="#approvals" data-view="approvals">Approvals <b id="apprBadge" class="badge"></b></a>
-  <a href="#chat" data-view="chat">Chat room</a>
-  <p class="navlabel">ORGANISATION</p>
-  <a href="#departments" data-view="departments">Departments</a>
-  <a href="#settings" data-view="settings">Settings</a>
-  <a href="#home">View public site</a>
-  <a href="#" data-logout>Log out</a>
-  <div class="drawerfoot">Steve · Manager<br><small>Reports to Boss vyson, CEO</small></div>
- </nav>
- <div id="scrim" class="scrim"></div>
  <main id="app"></main>
- <nav class="bottomnav">
-  <a href="#dashboard" data-view="dashboard">Home</a>
-  <a href="#workers" data-view="workers">Workers</a>
-  <a href="#tasks" data-view="tasks">Tasks</a>
-  <a href="#approvals" data-view="approvals">Approve</a>
-  <a href="#office" data-view="office">Office</a>
+ <nav class="bottomnav" aria-label="Main">
+  ${tab("dashboard","⌂","Home")}
+  ${tab("office","🏢","Office")}
+  ${tab("workers","👤","Workers")}
+  ${tab("tasks","✓","Tasks")}
+  ${tab("approvals","👍","Approvals")}
  </nav>`;
 }
 const INNER_VIEWS=["dashboard","office","workers","tasks","approvals","chat","departments","settings"];
@@ -407,11 +420,10 @@ function render(){
  if(!loggedIn()){location.hash="#login";return;} // inner pages never render logged out
  root.innerHTML=innerShell(view);
  $("#app").innerHTML=isRoom?views.room(view.slice(5)):isWorker?views.worker(view.slice(7)):(views[view]||views.dashboard)();
- document.querySelectorAll("[data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===view));
+ const tabView=isRoom?"office":isWorker?"workers":view;
+ document.querySelectorAll("[data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===tabView));
  const n=db.tasks.filter(t=>t.status==="review").length;
- $("#apprBadge").textContent=n||"";
- const mb=$("#menuBtn");if(mb)mb.onclick=()=>{$("#drawer").classList.add("open");$("#scrim").classList.add("show");};
- const sc=$("#scrim");if(sc)sc.onclick=()=>{$("#drawer").classList.remove("open");sc.classList.remove("show");};
+ const badge=$("#apprBadge");if(badge)badge.textContent=n||"";
  window.scrollTo(0,0);
  bind();
 }
@@ -447,6 +459,7 @@ function bind(){
   if(!(await checkPin(String(f.get("current"))))){msg.innerHTML='<span style="color:#c0392b"><b>Current PIN is wrong.</b></span>';return;}
   if(f.get("next")!==f.get("confirm")){msg.innerHTML='<span style="color:#c0392b"><b>New PINs do not match.</b></span>';return;}
   await setPin(String(f.get("next")));render();alert("PIN changed. Use the new PIN next login.");};
+ const awb=$("#addWorkerBtn");if(awb)awb.onclick=()=>{const el=$("#addWorkerBox");if(el)el.scrollIntoView({behavior:"smooth"});const inp=$('#addWorker input[name="name"]');if(inp)setTimeout(()=>inp.focus(),400);};
  const aw=$("#addWorker");if(aw)aw.onsubmit=e=>{e.preventDefault();const f=new FormData(aw);
   const id=uid();
   db.workers.push({id,name:f.get("name"),role:f.get("role"),dept:f.get("dept"),status:"active",conn:f.get("conn")||"pending",drive:f.get("drive"),note:f.get("note")});

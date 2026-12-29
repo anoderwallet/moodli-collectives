@@ -3,7 +3,7 @@ CEO/Founder: Boss vyson · Manager: Steve
 Static app (no build step), deploy folder to Vercel as-is.
 
 **Public (anyone):** homepage about Moodli Collectives, companies AnaCo / xyzstreettools / Startedfi, what we do, contact footer, Login button.
-**Inner (CEO login only):** dashboard, workers (only real Muses — Steve seeded; add a real Muse by name/role/department, pending invite until their owner accepts Steve's Muse Network invite, then mark connected; Steve bridges tasks/chat/approvals, per-worker chat room, no fake replies), tasks board (todo/doing/review/done), CEO approvals, chat/announcements, departments, settings export/reset, logout. Logged-out visitors never see inner pages.
+**Inner (CEO login only):** simple 5-tab bottom navigation — Home / Office / Workers / Tasks / Approvals (chat, departments, settings under Home → More; no drawer), plain labels (To do / In progress / Needs approval / Done), one main action per screen. Workers (only real Muses — Steve seeded; add a real Muse by name/role/department, pending invite until their owner accepts Steve's Muse Network invite, then mark connected; Steve bridges tasks/chat/approvals, per-worker chat room, no fake replies), tasks board (todo/doing/review/done), CEO approvals, chat/announcements, departments, settings export/reset, logout. Logged-out visitors never see inner pages.
 
 **Default demo PIN: 2027** — change it in Settings → CEO login after first login.
 Honest limit: login is client-side MVP (PIN salted+hashed in localStorage, session in sessionStorage, data in localStorage on one device). It gates the UI, it is not real security — that needs the shared backend (Firebase) with server auth, which is also how Muses will connect live.
