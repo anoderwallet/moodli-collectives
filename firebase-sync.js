@@ -165,12 +165,13 @@
 
  /* db <-> rows mapping (same shape as before) */
  const rows={
-  workers:db=>db.workers.map(w=>({id:w.id,name:w.name,role:w.role,dept:w.dept,status:w.status,drive:w.drive||"",note:w.note||""})),
+  workers:db=>db.workers.map(w=>({id:w.id,name:w.name,role:w.role,dept:w.dept,status:w.status,conn:w.conn||(w.id==="w1"?"active":"pending"),drive:w.drive||"",note:w.note||""})),
   tasks:db=>db.tasks.map(t=>({id:t.id,title:t.title,worker:t.worker,dept:t.dept,status:t.status,priority:t.priority,note:t.note||""})),
   approvals:db=>(db.approvals||[]).map(a=>({id:a.id,task_id:a.task_id,decision:a.decision,note:a.note||"",decided_by:a.decided_by||""})),
   messages:db=>[
     ...db.messages.map(m=>({id:m.id,room:"chat",sender:m.from,kind:m.kind||"chat",text:m.text,at_label:m.at||""})),
-    ...Object.entries(db.roomMessages||{}).flatMap(([room,ms])=>ms.map(m=>({id:m.id,room,sender:m.from,kind:"chat",text:m.text,at_label:m.at||""})))
+    ...Object.entries(db.roomMessages||{}).flatMap(([room,ms])=>ms.map(m=>({id:m.id,room,sender:m.from,kind:"chat",text:m.text,at_label:m.at||""}))),
+    ...Object.entries(db.workerChats||{}).flatMap(([wid,ms])=>ms.map(m=>({id:m.id,room:"worker:"+wid,sender:m.from,kind:"chat",text:m.text,at_label:m.at||""})))
   ],
   meetings:db=>db.meetings.map(m=>({id:m.id,title:m.title,when_at:m.when||"",attendees:m.attendees||"",agenda:m.agenda||[],status:m.status,notes:m.notes||"",decisions:m.decisions||""})),
   presence:db=>[...new Set([...Object.keys(db.presence||{}),...Object.keys(db.personRoom||{})])]
@@ -189,10 +190,12 @@
    db.meetings=meetings.map(m=>({...strip(m),when:m.when_at}));
    db.messages=messages.filter(m=>m.room==="chat")
      .map(m=>({id:m.id,from:m.sender,kind:m.kind,text:m.text,at:m.at_label}));
-   db.roomMessages={};
+   db.roomMessages={};db.workerChats={};
    messages.filter(m=>m.room!=="chat").forEach(m=>{
-     (db.roomMessages[m.room]=db.roomMessages[m.room]||[])
-       .push({id:m.id,from:m.sender,text:m.text,at:m.at_label});});
+     const msg={id:m.id,from:m.sender,text:m.text,at:m.at_label};
+     if(String(m.room).startsWith("worker:"))
+       (db.workerChats[m.room.slice(7)]=db.workerChats[m.room.slice(7)]||[]).push(msg);
+     else (db.roomMessages[m.room]=db.roomMessages[m.room]||[]).push(msg);});
    db.presence={};db.personRoom={};
    presence.forEach(p=>{db.presence[p.person_id]=p.status;
      db.personRoom[p.person_id]=p.room;});

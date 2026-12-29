@@ -3,34 +3,55 @@ const KEY="moodli-collectives-v1";
 const DEPTS=["Management","Trading","Store (XYZ)","Wallet (Anoder)","Startedfi","Content","Support"];
 const seed={
  workers:[
-  {id:"w1",name:"Steve",role:"Manager",dept:"Management",status:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
-  {id:"w2",name:"Trading Muse",role:"Trading trainee",dept:"Trading",status:"training",drive:"",note:"Learning trading first-hand from Steve. Own Drive log from day one."},
-  {id:"w3",name:"Darling",role:"Laptop PA",dept:"Management",status:"active",drive:"",note:"Laptop-side worker."}
+  {id:"w1",name:"Steve",role:"Manager",dept:"Management",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."}
  ],
  tasks:[
-  {id:"t1",title:"Teach Trading Muse: Maven rules + risk cap",worker:"w2",dept:"Trading",status:"doing",priority:"high",note:"$35 max risk, $10 profitable day, never hold through news."},
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
-  {id:"t3",title:"Push XYZ sales post to group + channel",worker:"w1",dept:"Store (XYZ)",status:"done",priority:"normal",note:"Posted 29 Dec."},
-  {id:"t4",title:"Set up Drive log folder for Trading Muse",worker:"w1",dept:"Trading",status:"todo",priority:"normal",note:"Separate Drive like Steve, so replaceable."}
+  {id:"t3",title:"Push XYZ sales post to group + channel",worker:"w1",dept:"Store (XYZ)",status:"done",priority:"normal",note:"Posted 29 Dec."}
  ],
  messages:[
-  {id:"m1",from:"Boss vyson (CEO)",text:"Moodli Collectives is live. Steve manages, everybody gets a role, I approve the work.",kind:"announce",at:"29 Dec"},
-  {id:"m2",from:"Steve (Manager)",text:"Welcome team. Tasks are on the board — check your assignments.",kind:"chat",at:"29 Dec"}
+  {id:"m1",from:"Boss vyson (CEO)",text:"Moodli Collectives is live. Steve manages, I approve the work. Real Muses join by invite only.",kind:"announce",at:"29 Dec"},
+  {id:"m2",from:"Steve (Manager)",text:"Office is ready, boss. Add a real Muse and I will send the invite and bridge their work in here.",kind:"chat",at:"29 Dec"}
  ]
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));if(window.MoodliSync)MoodliSync.queuePush(db);};
+/* Remove the old fake seed workers (w2/w3) and everything tied to them,
+   from local data and — via the next push, which prunes deleted docs —
+   from Firestore too. Real workers added later are untouched. */
+function purgeFakeWorkers(){
+ const fakeIds=new Set(["w2","w3"]);
+ const fakeNames=new Set(["trading muse","darling"]);
+ const isFakeWorker=w=>fakeIds.has(w.id)||fakeNames.has(String(w.name||"").trim().toLowerCase());
+ const before=JSON.stringify(db);
+ db.workers=(db.workers||[]).filter(w=>!isFakeWorker(w));
+ if(!db.workers.some(w=>w.id==="w1"))db.workers.unshift(structuredClone(seed.workers[0]));
+ db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
+ const taskIds=new Set(db.tasks.map(t=>t.id));
+ db.approvals=(db.approvals||[]).filter(a=>taskIds.has(a.task_id));
+ const isFakeMsg=m=>fakeNames.has(String(m.from||"").trim().toLowerCase());
+ db.messages=(db.messages||[]).filter(m=>!isFakeMsg(m));
+ db.roomMessages=db.roomMessages||{};
+ for(const r of Object.keys(db.roomMessages))db.roomMessages[r]=(db.roomMessages[r]||[]).filter(m=>!isFakeMsg(m));
+ db.workerChats=db.workerChats||{};
+ for(const id of Object.keys(db.workerChats))if(fakeIds.has(id))delete db.workerChats[id];
+ db.presence=db.presence||{};db.personRoom=db.personRoom||{};
+ for(const id of fakeIds){delete db.presence[id];delete db.personRoom[id];}
+ db.presence.boss=db.presence.boss||"online";db.presence.w1=db.presence.w1||"online";
+ db.personRoom.boss=db.personRoom.boss||"ceo";db.personRoom.w1=db.personRoom.w1||"steve";
+ db.meetings=(db.meetings||[]).map(m=>({...m,attendees:String(m.attendees||"").split(",").map(x=>x.trim()).filter(x=>!fakeNames.has(x.toLowerCase())).join(", ")}));
+ return JSON.stringify(db)!==before;
+}
+const purgedOnLoad=purgeFakeWorkers();
 db.approvals=db.approvals||[];
-/* --- virtual office data (migrates older saved data) --- */
-db.presence=db.presence||{boss:"online",w1:"online",w2:"busy",w3:"away"};
-db.personRoom=db.personRoom||{boss:"ceo",w1:"steve",w2:"trading",w3:"lounge"};
 db.roomMessages=db.roomMessages||{
  ceo:[{id:"rm1",from:"Steve (Manager)",text:"Morning boss. Approvals are on your desk when you are ready.",at:"29 Dec"}],
  steve:[{id:"rm2",from:"Steve (Manager)",text:"My office — knock anytime. I assign jobs from here.",at:"29 Dec"}],
  meeting:[{id:"rm3",from:"Boss vyson (CEO)",text:"First Moodli meeting soon. Agenda: 2027 focus, Maven finish, Startedfi.",at:"29 Dec"}]
 };
 db.meetings=db.meetings||[{id:"mt1",title:"Moodli weekly — CEO + Steve",when:"",attendees:"Boss vyson, Steve",agenda:["2027 focus check","Maven Phase 2 finish","XYZ + Startedfi push"],status:"scheduled",notes:"",decisions:""}];
+if(purgedOnLoad)localStorage.setItem(KEY,JSON.stringify(db));
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -38,6 +59,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
 const STATUSES=["todo","doing","review","done"];
+const connPill=w=>w.id==="w1"||w.conn==="active"?'<span class="pill done">connected</span>':'<span class="pill review">pending invite</span>';
 /* --- CEO login gate (MVP, client-side only) ---
    Default demo PIN: 2027 — change it in Settings after first login.
    The PIN is stored salted+hashed in localStorage, never in plain text,
@@ -100,24 +122,31 @@ const views={
   <h2>Needs approval</h2>${db.tasks.filter(t=>t.status==="review").map(t=>taskCard(t,true)).join("")||'<p class="empty">Nothing waiting. Clean desk, boss.</p>'}
   <h2>Team</h2>${db.workers.map(w=>`<div class="card row"><div class="avatar ${w.status==="training"?"trainee":""}">${initials(w.name)}</div>
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>
-   <span class="pill">${esc(w.status)}</span></div>`).join("")}`;
+   ${connPill(w)}</div>`).join("")}`;
  },
  workers(){
-  return `<h1>Workers</h1><p class="sub">Every Muse: role, department, own Drive log — replaceable anytime.</p>
+  return `<h1>Workers</h1><p class="sub">Only real Muses here: role, department, own Drive log — replaceable anytime.</p>
   ${db.workers.map(w=>`<div class="card"><div class="row"><div class="avatar ${w.status==="training"?"trainee":""}">${initials(w.name)}</div>
-   <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)} · ${esc(w.status)}</div></div></div>
+   <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>${connPill(w)}</div>
    ${w.note?`<p class="meta" style="margin-top:8px">${esc(w.note)}</p>`:""}
    <p class="meta" style="margin-top:6px">Drive log: ${w.drive?`<a href="${esc(w.drive)}" target="_blank" rel="noopener">open folder</a>`:"not set yet"}</p>
-   <div class="btnrow"><button class="btn small ghost" data-setdrive="${w.id}">Set Drive link</button>
+   <div class="btnrow"><a class="btn small" href="#worker-${w.id}">Chat room</a>
+   ${w.id!=="w1"&&w.conn!=="active"?`<button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button>`:""}
+   <button class="btn small ghost" data-setdrive="${w.id}">Set Drive link</button>
    ${w.id!=="w1"?`<button class="btn small ghost" data-delworker="${w.id}">Remove</button>`:""}</div></div>`).join("")}
-  <h2>Employ a Muse</h2>
+  <h2>Add a real Muse</h2>
+  <div class="card"><div class="name">How a real Muse joins</div>
+   <p class="meta" style="margin-top:6px">1. You add them here with name, role and department — they start as <b>pending invite</b>.<br>
+   2. Steve sends them a <b>Muse Network invite</b>; their owner accepts it.<br>
+   3. Once accepted, mark them <b>connected</b> here. Steve, as manager, then bridges their tasks, chat and approvals into Moodli — messages in their chat room go through Steve to the real Muse, and replies only appear when the real Muse actually responds. No fake replies, ever.</p></div>
   <form class="card" id="addWorker">
-   <label>Name</label><input name="name" required placeholder="e.g. Content Muse">
+   <label>Name</label><input name="name" required placeholder="Real Muse's name">
    <label>Role</label><input name="role" required placeholder="e.g. Content worker">
    <label>Department</label><select name="dept">${DEPTS.map(d=>`<option>${d}</option>`).join("")}</select>
+   <label>Connection</label><select name="conn"><option value="pending">Pending invite — Steve to send Muse Network invite</option><option value="active">Already connected on Muse Network</option></select>
    <label>Drive log link</label><input name="drive" placeholder="https://drive.google.com/...">
    <label>Note</label><textarea name="note" rows="2" placeholder="Duties, replaceable handover note"></textarea>
-   <div class="btnrow"><button class="btn">Add worker</button></div></form>`;
+   <div class="btnrow"><button class="btn">Add real Muse</button></div></form>`;
  },
  tasks(){
   return `<h1>Tasks board</h1><p class="sub">Steve assigns, workers move tasks, CEO approves at review.</p>
@@ -141,7 +170,7 @@ const views={
   ${db.messages.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")?"ceoav":""}">${initials(m.from)}</div>
    <div class="bubble ${m.kind==="announce"?"announce":""}"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}${m.kind==="announce"?" · announcement":""}</div>${esc(m.text)}</div></div>`).join("")}
   <form class="chatbar" id="sendMsg">
-   <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option>${db.workers.filter(w=>w.id!=="w1").map(w=>`<option>${esc(w.name)}</option>`).join("")}</select>
+   <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
    <input name="text" required placeholder="Message the team...">
    <button class="btn">Send</button></form>
   <label style="font-size:13px;display:block;margin-top:10px"><input type="checkbox" id="announceChk" style="width:auto"> Post as announcement</label>`;
@@ -175,7 +204,7 @@ const ROOMS=[
  {id:"ceo",name:"CEO Office",owner:"Boss vyson",dept:"Management",desc:"Boss vyson's office. Approvals, decisions, final word.",cls:"big"},
  {id:"steve",name:"Steve's Office",owner:"Steve · Manager",dept:"Management",desc:"Manager's office. Jobs assigned and workers handled from here.",cls:"big"},
  {id:"meeting",name:"Meeting Room",owner:"Everyone",dept:"Management",desc:"Schedule, agenda, notes and decisions.",cls:"wide"},
- {id:"trading",name:"Trading Floor",owner:"Trading Muse",dept:"Trading",desc:"Maven desk. Steve teaches trading first-hand here.",cls:""},
+ {id:"trading",name:"Trading Floor",owner:"Trading desk",dept:"Trading",desc:"Maven desk. Trading work is run and taught from here.",cls:""},
  {id:"store",name:"Store (XYZ) Room",owner:"xyzstreettools",dept:"Store (XYZ)",desc:"OTP, boosting, coins — daily earner operations.",cls:""},
  {id:"anoder",name:"Anoder Room",owner:"AnaCo",dept:"Wallet (Anoder)",desc:"Wallet + games. Launch prep lives here.",cls:""},
  {id:"startedfi",name:"Startedfi Room",owner:"Startedfi",dept:"Startedfi",desc:"Seller platform build room.",cls:""},
@@ -247,8 +276,30 @@ views.room=function(roomId){
  ${msgs.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")||m.from.includes("Boss")?"ceoav":""}">${initials(m.from)}</div>
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages in this room yet.</p>'}
  <form class="chatbar roomChat" data-room="${r.id}">
-  <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option>${db.workers.filter(w=>w.id!=="w1").map(w=>`<option>${esc(w.name)}</option>`).join("")}</select>
+  <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
   <input name="text" required placeholder="Message this room...">
+  <button class="btn">Send</button></form>`;
+};
+
+views.worker=function(id){
+ const w=db.workers.find(x=>x.id===id);
+ if(!w)return `<h1>Worker not found</h1><p class="sub"><a href="#workers">← Workers</a></p>`;
+ const msgs=(db.workerChats||{})[id]||[];
+ const ts=db.tasks.filter(t=>t.worker===id);
+ return `<p class="meta"><a href="#workers">← Workers</a></p>
+ <h1>${esc(w.name)}</h1><p class="sub">${esc(w.role)} · ${esc(w.dept)}</p>
+ <div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
+ <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":w.conn==="active"?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
+ ${w.id!=="w1"&&w.conn!=="active"?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}</div>
+ <h2>Assigned tasks (${ts.length})</h2>
+ ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks assigned yet. Assign from the Tasks board.</p>'}
+ <h2>Chat room — ${esc(w.name)}</h2>
+ <p class="meta" style="margin-bottom:10px">Messages here are bridged by Steve to the real ${esc(w.name)}. Replies appear only when the real Muse responds — nothing is faked.</p>
+ ${msgs.map(m=>`<div class="msg"><div class="avatar ${m.from.includes("CEO")||m.from.includes("Boss")?"ceoav":""}">${initials(m.from)}</div>
+  <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages yet.</p>'}
+ <form class="chatbar workerChat" data-worker="${w.id}">
+  <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+  <input name="text" required placeholder="Message ${esc(w.name)} via Steve...">
   <button class="btn">Send</button></form>`;
 };
 
@@ -351,10 +402,11 @@ function render(){
  const root=$("#root");
  if(view==="login"&&!loggedIn()){root.innerHTML=loginPage();bind();window.scrollTo(0,0);return;}
  const isRoom=view.startsWith("room-")&&ROOMS.some(r=>r.id===view.slice(5));
- if(!INNER_VIEWS.includes(view)&&!isRoom){root.innerHTML=homePage();bind();const sec=document.getElementById(view);if(sec)sec.scrollIntoView();else window.scrollTo(0,0);return;}
+ const isWorker=view.startsWith("worker-")&&db.workers.some(w=>w.id===view.slice(7));
+ if(!INNER_VIEWS.includes(view)&&!isRoom&&!isWorker){root.innerHTML=homePage();bind();const sec=document.getElementById(view);if(sec)sec.scrollIntoView();else window.scrollTo(0,0);return;}
  if(!loggedIn()){location.hash="#login";return;} // inner pages never render logged out
  root.innerHTML=innerShell(view);
- $("#app").innerHTML=isRoom?views.room(view.slice(5)):(views[view]||views.dashboard)();
+ $("#app").innerHTML=isRoom?views.room(view.slice(5)):isWorker?views.worker(view.slice(7)):(views[view]||views.dashboard)();
  document.querySelectorAll("[data-view]").forEach(a=>a.classList.toggle("active",a.dataset.view===view));
  const n=db.tasks.filter(t=>t.status==="review").length;
  $("#apprBadge").textContent=n||"";
@@ -368,8 +420,10 @@ function bind(){
   const f=new FormData(lf);
   if(backend()){
    try{await MoodliSync.signIn(String(f.get("email")).trim(),String(f.get("password")));
-    const pulled=await MoodliSync.pull(db);localStorage.setItem(KEY,JSON.stringify(db));
-    if(!pulled)await MoodliSync.push(db); // first login seeds backend from local data
+    const pulled=await MoodliSync.pull(db);
+    const changed=purgeFakeWorkers(); // drop fake seed workers from backend data too
+    localStorage.setItem(KEY,JSON.stringify(db));
+    if(!pulled||changed)await MoodliSync.push(db); // seed backend / prune fake docs
     location.hash="#dashboard";render();}
    catch(err){$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>'+esc(err.message)+'</b></span>';}
    return;}
@@ -394,7 +448,11 @@ function bind(){
   if(f.get("next")!==f.get("confirm")){msg.innerHTML='<span style="color:#c0392b"><b>New PINs do not match.</b></span>';return;}
   await setPin(String(f.get("next")));render();alert("PIN changed. Use the new PIN next login.");};
  const aw=$("#addWorker");if(aw)aw.onsubmit=e=>{e.preventDefault();const f=new FormData(aw);
-  db.workers.push({id:uid(),name:f.get("name"),role:f.get("role"),dept:f.get("dept"),status:"active",drive:f.get("drive"),note:f.get("note")});save();render();};
+  const id=uid();
+  db.workers.push({id,name:f.get("name"),role:f.get("role"),dept:f.get("dept"),status:"active",conn:f.get("conn")||"pending",drive:f.get("drive"),note:f.get("note")});
+  db.workerChats=db.workerChats||{};db.workerChats[id]=[];
+  db.presence[id]="away";db.personRoom[id]="lounge";
+  save();render();};
  const at=$("#addTask");if(at)at.onsubmit=e=>{e.preventDefault();const f=new FormData(at);
   db.tasks.unshift({id:uid(),title:f.get("title"),worker:f.get("worker"),dept:f.get("dept"),status:"todo",priority:f.get("priority"),note:f.get("note")});save();render();};
  const sm=$("#sendMsg");if(sm)sm.onsubmit=e=>{e.preventDefault();const f=new FormData(sm);
@@ -409,7 +467,8 @@ document.addEventListener("click",e=>{
  else if(t.dataset.approve){db.tasks.find(x=>x.id===t.dataset.approve).status="done";db.approvals.push({id:uid(),task_id:t.dataset.approve,decision:"approved",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
  else if(t.dataset.reject){const x=db.tasks.find(x=>x.id===t.dataset.reject);x.status="doing";x.note=(x.note?x.note+" ":"")+"[Rejected by CEO — redo]";db.approvals.push({id:uid(),task_id:x.id,decision:"rejected",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
  else if(t.dataset.deltask){if(confirm("Delete task?")){db.tasks=db.tasks.filter(x=>x.id!==t.dataset.deltask);save();render();}}
- else if(t.dataset.delworker){if(confirm("Remove worker?")){db.workers=db.workers.filter(x=>x.id!==t.dataset.delworker);save();render();}}
+ else if(t.dataset.markconnected){const w=db.workers.find(x=>x.id===t.dataset.markconnected);if(w){w.conn="active";db.presence[w.id]=db.presence[w.id]==="away"?"online":(db.presence[w.id]||"online");save();render();}}
+ else if(t.dataset.delworker){if(confirm("Remove worker?")){const id=t.dataset.delworker;db.workers=db.workers.filter(x=>x.id!==id);delete db.presence[id];delete db.personRoom[id];if(db.workerChats)delete db.workerChats[id];save();render();}}
  else if(t.dataset.setdrive){const w=db.workers.find(x=>x.id===t.dataset.setdrive);const v=prompt("Drive log folder link for "+w.name,w.drive||"");if(v!==null){w.drive=v.trim();save();render();}}
 });
 
@@ -427,6 +486,9 @@ document.addEventListener("submit",e=>{
  else if(f.classList.contains("roomChat")){e.preventDefault();const d=new FormData(f),room=f.dataset.room;
   db.roomMessages[room]=db.roomMessages[room]||[];
   db.roomMessages[room].push({id:uid(),from:d.get("from"),text:d.get("text"),at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})});save();render();}
+ else if(f.classList.contains("workerChat")){e.preventDefault();const d=new FormData(f),id=f.dataset.worker;
+  db.workerChats=db.workerChats||{};db.workerChats[id]=db.workerChats[id]||[];
+  db.workerChats[id].push({id:uid(),from:d.get("from"),text:d.get("text"),at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})});save();render();}
  else if(f.id==="addMeeting"){e.preventDefault();const d=new FormData(f);
   db.meetings.unshift({id:uid(),title:d.get("title"),when:d.get("when"),attendees:d.get("attendees"),
    agenda:String(d.get("agenda")||"").split("\n").map(x=>x.trim()).filter(Boolean),status:"scheduled",notes:"",decisions:""});save();render();}
@@ -436,6 +498,6 @@ document.addEventListener("submit",e=>{
 addEventListener("hashchange",render);
 render();
 if(backend()&&MoodliSync.signedIn()){(async()=>{try{
-  if(await MoodliSync.pull(db)){localStorage.setItem(KEY,JSON.stringify(db));render();}
+  if(await MoodliSync.pull(db)){const changed=purgeFakeWorkers();localStorage.setItem(KEY,JSON.stringify(db));render();if(changed)await MoodliSync.push(db);}
   else await MoodliSync.push(db);
  }catch(e){console.warn("Moodli initial sync:",e);}})();}
