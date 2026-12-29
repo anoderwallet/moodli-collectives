@@ -1,0 +1,34 @@
+name: Extract zip
+on:
+  push:
+    paths:
+      - '.github/workflows/extract.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and clean up
+        run: |
+          set -e
+          if [ ! -f moodli-collectives.zip ]; then echo "zip missing"; exit 0; fi
+          mkdir -p _extract_tmp
+          unzip -o moodli-collectives.zip -d _extract_tmp
+          rm -rf _extract_tmp/__MACOSX
+          count=$(find _extract_tmp -mindepth 1 -maxdepth 1 | wc -l)
+          first=$(find _extract_tmp -mindepth 1 -maxdepth 1 | head -n 1)
+          if [ "$count" -eq 1 ] && [ -d "$first" ]; then
+            cp -a "$first"/. .
+          else
+            cp -a _extract_tmp/. .
+          fi
+          rm -rf _extract_tmp moodli-collectives.zip .github/workflows/extract.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract Moodli Collectives MVP" || echo "nothing to commit"
+          git push
