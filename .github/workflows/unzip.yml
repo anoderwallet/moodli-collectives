@@ -1,0 +1,33 @@
+name: unzip
+on:
+  push:
+    paths:
+      - 'moodli-darling.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip to root and clean up
+        run: |
+          set -e
+          mkdir -p /tmp/extract
+          unzip -o moodli-darling.zip -d /tmp/extract
+          rm -rf /tmp/extract/__MACOSX
+          count=$(find /tmp/extract -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$count" -eq 1 ] && [ -d "$(find /tmp/extract -mindepth 1 -maxdepth 1)" ]; then
+            src=$(find /tmp/extract -mindepth 1 -maxdepth 1)
+          else
+            src=/tmp/extract
+          fi
+          cp -a "$src"/. .
+          rm -f moodli-darling.zip .github/workflows/unzip.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Moodli Darling"
+          git push
