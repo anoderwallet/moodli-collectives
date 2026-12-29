@@ -1,0 +1,32 @@
+name: Deploy zip
+on:
+  push:
+    paths: ['moodli-firebase-live2.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip to root
+        run: |
+          set -e
+          mkdir -p /tmp/extract
+          unzip -o moodli-firebase-live2.zip -d /tmp/extract
+          entries=(/tmp/extract/*)
+          if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then SRC="${entries[0]}"; else SRC=/tmp/extract; fi
+          echo "Source: $SRC"
+          ls -la "$SRC"
+          cp -a "$SRC"/. .
+          rm -f moodli-firebase-live2.zip
+          rm -rf __MACOSX
+      - name: Commit as bot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Deploy moodli forgot password update" || echo "no changes"
+          git push
