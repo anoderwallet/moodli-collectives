@@ -1,9 +1,10 @@
 "use strict";
 const KEY="moodli-collectives-v1";
-const DEPTS=["Management","Trading","Store (XYZ)","Wallet (Anoder)","Startedfi","Content","Support"];
+const DEPTS=["Management","Trading","Store (XYZ)","Wallet (Anoder)","Startedfi","Marketing/Content","Support"];
 const seed={
  workers:[
-  {id:"w1",name:"Steve",role:"Manager",dept:"Management",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."}
+  {id:"w1",name:"Steve",role:"Manager",dept:"Management",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
+  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Marketing/Content",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
  ],
  tasks:[
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
@@ -12,21 +13,56 @@ const seed={
  messages:[
   {id:"m1",from:"Boss vyson (CEO)",text:"Moodli Collectives is live. Steve manages, I approve the work. Real Muses join by invite only.",kind:"announce",at:"29 Dec"},
   {id:"m2",from:"Steve (Manager)",text:"Office is ready, boss. Add a real Muse and I will send the invite and bridge their work in here.",kind:"chat",at:"29 Dec"}
- ]
+ ],
+ presence:{boss:"online",w1:"online","w-darling":"online"},
+ personRoom:{boss:"ceo",w1:"steve","w-darling":"meeting"},
+ workerChats:{"w-darling":[]}
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));if(window.MoodliSync)MoodliSync.queuePush(db);};
-/* Remove the old fake seed workers (w2/w3) and everything tied to them,
-   from local data and — via the next push, which prunes deleted docs —
-   from Firestore too. Real workers added later are untouched. */
+/* Remove the old fake seed workers (w2 Trading Muse / w3 old Darling
+   placeholder) and everything tied to them, from local data and — via the
+   next push, which prunes deleted docs — from Firestore too.
+   Darling is now a REAL connected Muse (id "w-darling", Creative
+   Production Lead, Marketing/Content): she is seeded/kept here and must
+   never be purged. No fake Darling chat is seeded — her worker chat
+   starts empty and only fills with real bridged messages. */
 function purgeFakeWorkers(){
  const fakeIds=new Set(["w2","w3"]);
- const fakeNames=new Set(["trading muse","darling"]);
- const isFakeWorker=w=>fakeIds.has(w.id)||fakeNames.has(String(w.name||"").trim().toLowerCase());
+ const fakeNames=new Set(["trading muse"]);
+ const isDarling=w=>w.id==="w-darling"||String(w.name||"").trim().toLowerCase()==="darling";
+ const isFakeWorker=w=>!isDarling(w)&&(fakeIds.has(w.id)||fakeNames.has(String(w.name||"").trim().toLowerCase()))||fakeIds.has(w.id);
  const before=JSON.stringify(db);
  db.workers=(db.workers||[]).filter(w=>!isFakeWorker(w));
  if(!db.workers.some(w=>w.id==="w1"))db.workers.unshift(structuredClone(seed.workers[0]));
+ /* Ensure real Darling exactly once, canonical id/role/dept/conn.
+    An existing Darling added by hand is normalised (tasks/chats/presence
+    remapped), never duplicated and never removed. */
+ db.presence=db.presence||{};db.personRoom=db.personRoom||{};db.workerChats=db.workerChats||{};
+ const darlings=db.workers.filter(isDarling);
+ let darling=darlings.find(w=>w.id==="w-darling")||darlings[0];
+ if(!darling){darling=structuredClone(seed.workers[1]);db.workers.push(darling);}
+ for(const dup of darlings){
+  if(dup===darling)continue;
+  (db.tasks||[]).forEach(t=>{if(t.worker===dup.id)t.worker="w-darling";});
+  if(db.workerChats[dup.id]&&db.workerChats[dup.id].length)db.workerChats["w-darling"]=[...(db.workerChats["w-darling"]||[]),...db.workerChats[dup.id]];
+  if(db.presence[dup.id]&&!db.presence["w-darling"])db.presence["w-darling"]=db.presence[dup.id];
+  if(db.personRoom[dup.id]&&!db.personRoom["w-darling"])db.personRoom["w-darling"]=db.personRoom[dup.id];
+  delete db.workerChats[dup.id];delete db.presence[dup.id];delete db.personRoom[dup.id];
+ }
+ db.workers=db.workers.filter(w=>!isDarling(w)||w===darling);
+ if(darling.id!=="w-darling"){
+  const oldId=darling.id;
+  (db.tasks||[]).forEach(t=>{if(t.worker===oldId)t.worker="w-darling";});
+  if(db.workerChats[oldId]){db.workerChats["w-darling"]=db.workerChats[oldId];delete db.workerChats[oldId];}
+  if(db.presence[oldId]){db.presence["w-darling"]=db.presence[oldId];delete db.presence[oldId];}
+  if(db.personRoom[oldId]){db.personRoom["w-darling"]=db.personRoom[oldId];delete db.personRoom[oldId];}
+  darling.id="w-darling";
+ }
+ Object.assign(darling,{name:"Darling",role:"Creative Production Lead",dept:"Marketing/Content",status:"active",conn:"connected"});
+ if(!darling.note)darling.note=seed.workers[1].note;
+ if(darling.drive===undefined)darling.drive="";
  db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
  const taskIds=new Set(db.tasks.map(t=>t.id));
  db.approvals=(db.approvals||[]).filter(a=>taskIds.has(a.task_id));
@@ -34,12 +70,13 @@ function purgeFakeWorkers(){
  db.messages=(db.messages||[]).filter(m=>!isFakeMsg(m));
  db.roomMessages=db.roomMessages||{};
  for(const r of Object.keys(db.roomMessages))db.roomMessages[r]=(db.roomMessages[r]||[]).filter(m=>!isFakeMsg(m));
- db.workerChats=db.workerChats||{};
  for(const id of Object.keys(db.workerChats))if(fakeIds.has(id))delete db.workerChats[id];
- db.presence=db.presence||{};db.personRoom=db.personRoom||{};
+ if(!Array.isArray(db.workerChats["w-darling"]))db.workerChats["w-darling"]=[];
  for(const id of fakeIds){delete db.presence[id];delete db.personRoom[id];}
  db.presence.boss=db.presence.boss||"online";db.presence.w1=db.presence.w1||"online";
+ db.presence["w-darling"]=db.presence["w-darling"]||"online";
  db.personRoom.boss=db.personRoom.boss||"ceo";db.personRoom.w1=db.personRoom.w1||"steve";
+ db.personRoom["w-darling"]=db.personRoom["w-darling"]||"meeting";
  db.meetings=(db.meetings||[]).map(m=>({...m,attendees:String(m.attendees||"").split(",").map(x=>x.trim()).filter(x=>!fakeNames.has(x.toLowerCase())).join(", ")}));
  return JSON.stringify(db)!==before;
 }
@@ -62,7 +99,8 @@ const STATUSES=["todo","doing","review","done"];
 const STATUS_LABEL={todo:"To do",doing:"In progress",review:"Needs approval",done:"Done"};
 const NEXT_STEP={todo:["doing","▶ Start work"],doing:["review","Send for approval"],review:null,done:null};
 const pageHead=(title,sub,action="")=>`<div class="pagehead"><div class="grow"><h1>${title}</h1><p class="sub">${sub}</p></div>${action}</div>`;
-const connPill=w=>w.id==="w1"||w.conn==="active"?'<span class="pill done">connected</span>':'<span class="pill review">pending invite</span>';
+const isConnected=w=>w.id==="w1"||w.conn==="active"||w.conn==="connected";
+const connPill=w=>isConnected(w)?'<span class="pill done">connected</span>':'<span class="pill review">pending invite</span>';
 /* --- CEO login gate (MVP, client-side only) ---
    Default demo PIN: 2027 — change it in Settings after first login.
    The PIN is stored salted+hashed in localStorage, never in plain text,
@@ -209,7 +247,7 @@ const views={
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>${connPill(w)}</div>
    ${w.note?`<p class="meta" style="margin-top:8px">${esc(w.note)}</p>`:""}
    <div class="btnrow"><a class="btn small" href="#worker-${w.id}">💬 Chat with ${esc(w.name.split(" ")[0])}</a>
-   ${w.id!=="w1"&&w.conn!=="active"?`<button class="btn small" data-markconnected="${w.id}">✓ Invite accepted</button>`:""}
+   ${w.id!=="w1"&&!isConnected(w)?`<button class="btn small" data-markconnected="${w.id}">✓ Invite accepted</button>`:""}
    <details class="more"><summary>More</summary><div class="btnrow">
     <button class="btn small ghost" data-setdrive="${w.id}">Set Drive log link</button>
     ${w.drive?`<a class="btn small ghost" href="${esc(w.drive)}" target="_blank" rel="noopener">Open Drive log</a>`:""}
@@ -295,7 +333,7 @@ const ROOMS=[
  {id:"store",name:"Store (XYZ) Room",owner:"xyzstreettools",dept:"Store (XYZ)",desc:"OTP, boosting, coins — daily earner operations.",cls:""},
  {id:"anoder",name:"Anoder Room",owner:"AnaCo",dept:"Wallet (Anoder)",desc:"Wallet + games. Launch prep lives here.",cls:""},
  {id:"startedfi",name:"Startedfi Room",owner:"Startedfi",dept:"Startedfi",desc:"Seller platform build room.",cls:""},
- {id:"lounge",name:"Lounge",owner:"Everyone",dept:"Content",desc:"Breaks, gist, recharge. No tasks chased here.",cls:""}
+ {id:"lounge",name:"Lounge",owner:"Everyone",dept:"Marketing/Content",desc:"Breaks, gist, recharge. No tasks chased here.",cls:""}
 ];
 const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
 const people=()=>[{id:"boss",name:"Boss vyson",role:"CEO / Founder"},...db.workers.map(w=>({id:w.id,name:w.name,role:w.role}))];
@@ -310,7 +348,7 @@ function presenceControls(){
  <div class="btnrow" style="margin:0">${["online","busy","away"].map(st=>`<button class="btn small ${db.presence[id]===st?"":"ghost"}" data-presence="${id}:${st}">${st}</button>`).join("")}</div></div>`}).join("")}</div>`;
 }
 views.office=function(){
- return `${pageHead("Office","Tap a room to enter. For now it's you and me, boss.")}
+ return `${pageHead("Office","Tap a room to enter. Steve and Darling are in, boss.")}
  <div class="floorplan">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
   return `<a class="room ${r.cls}" href="#room-${r.id}">
    <span class="roomname">${esc(r.name)}</span><span class="roomowner">${esc(r.owner)}</span>
@@ -376,8 +414,8 @@ views.worker=function(id){
  return `<p class="meta"><a href="#workers">← Back to Workers</a></p>
  <h1>${esc(w.name)}</h1><p class="sub">${esc(w.role)} · ${esc(w.dept)}</p>
  <div class="card"><div class="row"><div class="avatar">${initials(w.name)}</div>
- <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":w.conn==="active"?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
- ${w.id!=="w1"&&w.conn!=="active"?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}</div>
+ <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":isConnected(w)?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
+ ${w.id!=="w1"&&!isConnected(w)?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}</div>
  <h2>${esc(w.name.split(" ")[0])}'s tasks (${ts.length})</h2>
  ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks yet. Add one from the Tasks tab below.</p>'}
  <h2>Chat with ${esc(w.name)}</h2>
