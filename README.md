@@ -6,9 +6,37 @@ Static app (no build step), deploy folder to Vercel as-is.
 **Inner (CEO login only):** dashboard, workers (add role/department/Drive log), tasks board (todo/doing/review/done), CEO approvals, chat/announcements, departments, settings export/reset, logout. Logged-out visitors never see inner pages.
 
 **Default demo PIN: 2027** — change it in Settings → CEO login after first login.
-Honest limit: login is client-side MVP (PIN salted+hashed in localStorage, session in sessionStorage, data in localStorage on one device). It gates the UI, it is not real security — that needs the shared backend (Supabase) with server auth, which is also how Muses will connect live.
+Honest limit: login is client-side MVP (PIN salted+hashed in localStorage, session in sessionStorage, data in localStorage on one device). It gates the UI, it is not real security — that needs the shared backend (Firebase) with server auth, which is also how Muses will connect live.
 
 **Virtual office (inner, behind login):** floor plan with 8 rooms — CEO Office (Boss vyson), Steve's Office (Manager), Meeting Room, Trading Floor, Store (XYZ) Room, Anoder Room, Startedfi Room, Lounge. Each room shows occupants (avatar initials + presence dot), room chat, and linked tasks (CEO Office shows approvals queue). Presence online/busy/away toggle for Boss + Steve; anyone can be moved into a room ("Join this room"). Meeting Room: schedule meetings with agenda items, start/end (moves Boss + Steve in, sets busy), notes + decisions saved. Dashboard links into the office. Office state persists in localStorage and migrates older saved data.
 
 ## Branding
 Agreed Moodli identity: `logo.png` (green wordmark, transparent), `logo-white.png` (for green bars), `icon.png`/`icon-white.png` (second-o mark), `favicon.png`, `apple-touch-icon.png`, PWA `icon-192.png`/`icon-512.png` (white second-o on brand green #01694f).
+
+## Firebase backend (optional, recommended)
+
+Without config the app runs localStorage-only with the PIN gate. To switch
+to real CEO email+password auth + shared data (free Spark plan):
+
+1. Create a Firebase project (console.firebase.google.com, free Spark plan;
+   Analytics optional/off).
+2. Build → Authentication → Get started → Sign-in method: enable
+   **Email/Password**. Do NOT enable public sign-up flows in the app —
+   there is no sign-up UI; accounts are created by hand only.
+3. Authentication → Users → Add user: CEO email + strong password.
+   Copy the user's **UID**.
+4. Build → Firestore Database → Create database (production mode, pick a
+   region). Then Firestore → Rules: paste `firestore.rules`, replace
+   `CEO_UID` with the UID from step 3, Publish.
+5. Project settings → General → Your apps → Add app → Web (`</>`):
+   copy `apiKey`, `authDomain`, `projectId` into `config.js`
+   (`window.MOODLI_FIREBASE`), and set `ceoUid` to the same UID.
+   Never put a service-account/Admin key in config.js.
+6. Redeploy. Login page now asks email+password; first login seeds
+   Firestore from local data, after that every change syncs to Firestore
+   collections workers/tasks/approvals/messages/meetings/presence
+   (local copy kept as cache/fallback). Public homepage stays public.
+
+Security note: the apiKey in config.js is a public project identifier and
+is safe only because firestore.rules allows read/write to the CEO uid
+alone. Keep it that way — never add a catch-all `allow read, write: if true`.

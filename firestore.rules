@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Moodli Collectives — CEO-only access.
+// Replace CEO_UID below with the CEO user's UID
+// (Firebase console → Authentication → Users → User UID),
+// and put the same value in config.js as ceoUid.
+// Everyone else — signed out or signed in as anyone else — gets nothing.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isCeo() {
+      return request.auth != null
+        && request.auth.uid == "CEO_UID";
+    }
+
+    // Company data: workers, tasks, approvals, messages, meetings, presence
+    match /workers/{doc}   { allow read, write: if isCeo(); }
+    match /tasks/{doc}     { allow read, write: if isCeo(); }
+    match /approvals/{doc} { allow read, write: if isCeo(); }
+    match /messages/{doc}  { allow read, write: if isCeo(); }
+    match /meetings/{doc}  { allow read, write: if isCeo(); }
+    match /presence/{doc}  { allow read, write: if isCeo(); }
+
+    // Deny everything else by default (no catch-all allow).
+  }
+}

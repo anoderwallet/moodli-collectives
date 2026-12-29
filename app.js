@@ -20,7 +20,8 @@ const seed={
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));if(window.MoodliSync)MoodliSync.queuePush(db);};
+db.approvals=db.approvals||[];
 /* --- virtual office data (migrates older saved data) --- */
 db.presence=db.presence||{boss:"online",w1:"online",w2:"busy",w3:"away"};
 db.personRoom=db.personRoom||{boss:"ceo",w1:"steve",w2:"trading",w3:"lounge"};
@@ -44,7 +45,8 @@ const STATUSES=["todo","doing","review","done"];
    access could inspect localStorage. Real security needs a backend. */
 const AUTH_KEY="moodli-ceo-auth-v1", SESSION_KEY="moodli-ceo-session";
 const DEFAULT_PIN="2027";
-const loggedIn=()=>sessionStorage.getItem(SESSION_KEY)==="1";
+const backend=()=>window.MoodliSync&&MoodliSync.configured;
+const loggedIn=()=>backend()?MoodliSync.signedIn():sessionStorage.getItem(SESSION_KEY)==="1";
 async function hashPin(pin,salt){
  const text=salt+"::"+pin;
  if(window.crypto&&crypto.subtle){
@@ -66,7 +68,7 @@ async function setPin(pin){
  const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
  localStorage.setItem(AUTH_KEY,JSON.stringify({salt,hash:await hashPin(pin,salt)}));
 }
-function logout(){sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
+async function logout(){if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
 
 function taskCard(t,approval){
@@ -153,7 +155,7 @@ const views={
  settings(){
   return `<h1>Settings</h1><p class="sub">Moodli Collectives · MVP, data saved on this device.</p>
   <div class="card"><div class="name">Organisation</div><p class="meta">CEO/Founder: Boss vyson<br>Manager: Steve<br>Every worker keeps a separate Drive log so anyone is replaceable.</p></div>
-  <div class="card"><div class="name">CEO login</div>
+  ${backend()?`<div class="card"><div class="name">CEO login (Firebase)</div><p class="meta">Signed in as ${esc(MoodliSync.email||"")}. Backend: ${esc(MoodliSync.state)}. Data syncs to Firestore; every collection is locked to the CEO account by Firestore rules.</p><div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`:`<div class="card"><div class="name">CEO login</div>
   ${usingDefaultPin()?'<p class="meta" style="color:#c0392b"><b>You are still using the default demo PIN. Change it now.</b></p>':'<p class="meta">PIN changed from the default.</p>'}
   <p class="meta">MVP note: this login runs in the browser only (PIN stored salted + hashed on this device). It keeps visitors out of the inner company pages, but it is not bank-grade security — that comes with the shared backend.</p>
   <form id="changePin">
@@ -162,8 +164,8 @@ const views={
    <label>Confirm new PIN</label><input name="confirm" type="password" autocomplete="new-password" required minlength="4">
    <p class="meta" id="pinMsg"></p>
    <div class="btnrow"><button class="btn">Change PIN</button><button class="btn ghost" type="button" data-logout>Log out</button></div>
-  </form></div>
-  <div class="card"><div class="name">Data</div><p class="meta">Workers, tasks and chat are stored in this browser (localStorage). Next step: shared backend so every Muse connects live.</p>
+  </form></div>`}
+  <div class="card"><div class="name">Data</div><p class="meta">${backend()?"Workers, tasks, chat, meetings and presence sync to Firebase ("+esc(MoodliSync.state)+"), with a local copy on this device.":"Workers, tasks and chat are stored in this browser (localStorage). Add Firebase config in config.js for the shared backend."}</p>
   <div class="btnrow"><button class="btn ghost" id="exportBtn">Export JSON</button><button class="btn danger" id="resetBtn">Reset demo data</button></div></div>`;
  }
 };
@@ -300,8 +302,9 @@ function loginPage(){
   <form class="card logincard" id="loginForm">
    <div class="brand loginbrand">${brand("green")}</div>
    <h1>CEO login</h1><p class="sub">Inner company area — authorised access only.</p>
-   <label>PIN</label>
-   <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">
+   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="CEO email">
+   <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">`
+   :`<label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">`}
    <p class="meta" id="loginMsg"></p>
    <div class="btnrow"><button class="btn" style="flex:1">Log in</button></div>
    <p class="meta" style="margin-top:12px"><a href="#home">← Back to homepage</a></p>
@@ -361,8 +364,15 @@ function render(){
 }
 function bind(){
  const lf=$("#loginForm");if(lf)lf.onsubmit=async e=>{e.preventDefault();
-  const pin=new FormData(lf).get("pin");
-  if(await checkPin(String(pin))){sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
+  const f=new FormData(lf);
+  if(backend()){
+   try{await MoodliSync.signIn(String(f.get("email")).trim(),String(f.get("password")));
+    const pulled=await MoodliSync.pull(db);localStorage.setItem(KEY,JSON.stringify(db));
+    if(!pulled)await MoodliSync.push(db); // first login seeds backend from local data
+    location.hash="#dashboard";render();}
+   catch(err){$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>'+esc(err.message)+'</b></span>';}
+   return;}
+  if(await checkPin(String(f.get("pin")))){sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
   else{$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>Wrong PIN.</b></span>';lf.reset();lf.querySelector("input").focus();}};
  const cp=$("#changePin");if(cp)cp.onsubmit=async e=>{e.preventDefault();const f=new FormData(cp),msg=$("#pinMsg");
   if(!(await checkPin(String(f.get("current"))))){msg.innerHTML='<span style="color:#c0392b"><b>Current PIN is wrong.</b></span>';return;}
@@ -381,8 +391,8 @@ document.addEventListener("click",e=>{
  const t=e.target;
  if(t.closest("[data-logout]")){e.preventDefault();logout();return;}
  if(t.dataset.move){const[id,s]=t.dataset.move.split(":");db.tasks.find(x=>x.id===id).status=s;save();render();}
- else if(t.dataset.approve){db.tasks.find(x=>x.id===t.dataset.approve).status="done";save();render();}
- else if(t.dataset.reject){const x=db.tasks.find(x=>x.id===t.dataset.reject);x.status="doing";x.note=(x.note?x.note+" ":"")+"[Rejected by CEO — redo]";save();render();}
+ else if(t.dataset.approve){db.tasks.find(x=>x.id===t.dataset.approve).status="done";db.approvals.push({id:uid(),task_id:t.dataset.approve,decision:"approved",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
+ else if(t.dataset.reject){const x=db.tasks.find(x=>x.id===t.dataset.reject);x.status="doing";x.note=(x.note?x.note+" ":"")+"[Rejected by CEO — redo]";db.approvals.push({id:uid(),task_id:x.id,decision:"rejected",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
  else if(t.dataset.deltask){if(confirm("Delete task?")){db.tasks=db.tasks.filter(x=>x.id!==t.dataset.deltask);save();render();}}
  else if(t.dataset.delworker){if(confirm("Remove worker?")){db.workers=db.workers.filter(x=>x.id!==t.dataset.delworker);save();render();}}
  else if(t.dataset.setdrive){const w=db.workers.find(x=>x.id===t.dataset.setdrive);const v=prompt("Drive log folder link for "+w.name,w.drive||"");if(v!==null){w.drive=v.trim();save();render();}}
@@ -410,3 +420,7 @@ document.addEventListener("submit",e=>{
 });
 addEventListener("hashchange",render);
 render();
+if(backend()&&MoodliSync.signedIn()){(async()=>{try{
+  if(await MoodliSync.pull(db)){localStorage.setItem(KEY,JSON.stringify(db));render();}
+  else await MoodliSync.push(db);
+ }catch(e){console.warn("Moodli initial sync:",e);}})();}
