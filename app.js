@@ -4,7 +4,7 @@ const DEPTS=["Management","Dev","Trading","Support/Sales","Sales/Content","Track
 const seed={
  workers:[
   {id:"w1",name:"Steve",role:"Manager",dept:"Management",avatar:"avatar-steve.jpg",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
-  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
+  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg?v=darling2",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
  ],
  tasks:[
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
@@ -61,6 +61,10 @@ function purgeFakeWorkers(){
   darling.id="w-darling";
  }
  Object.assign(darling,{name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",status:"active",conn:"connected"});
+ /* Official Muse avatar (headshot) — upgrade any stored old/generic
+    avatar file ref so phones don't keep the cached wrong image.
+    A custom uploaded avatar (data URL) is preserved. */
+ if(!darling.avatar||/^avatar-darling\.jpg/.test(darling.avatar))darling.avatar="avatar-darling.jpg?v=darling2";
  if(!darling.note)darling.note=seed.workers[1].note;
  if(darling.drive===undefined)darling.drive="";
  db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
@@ -95,7 +99,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
-const AVATAR_DEFAULTS={w1:"avatar-steve.jpg","w-darling":"avatar-darling.jpg"};
+const AVATAR_DEFAULTS={w1:"avatar-steve.jpg","w-darling":"avatar-darling.jpg?v=darling2"};
 function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
 function avatarHtml(x,cls="avatar"){const src=avatarSrc(x);return src?`<span class="${cls} photo"><img src="${esc(src)}" alt="${esc(x.name)}"></span>`:`<span class="${cls} ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>`;}
 function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
