@@ -144,29 +144,48 @@ async function setPin(pin){
 }
 async function logout(){gateUntil=0;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
-/* Hidden entry — logo only, no visible feedback, phone-friendly:
-   5 taps on EITHER public logo — the small header logo or the big
-   hero logo (each within 3s of the last, all five inside 15s) —
-   opens the sign-in form directly. No footer tap.
-   Accidental taps elsewhere do NOT reset progress — only running
-   out of time does. Nothing changes visually until the 5th tap.
-   Success unlocks the sign-in form in memory only for 2 minutes;
-   refreshing or typing #login directly stays locked.
-   Real security is Firebase Auth + Firestore rules (CEO uid only). */
-let gateUntil=0,gateTaps=0,gateFirst=0,gateLast=0;
+/* Hidden entry — no logo, no visible feedback, phone-friendly:
+   tap "About us" 5 times, then "See our businesses" 2 times
+   (hero buttons) opens the sign-in form directly.
+   A single tap still works for normal visitors: navigation to the
+   section happens after a short pause unless the next gate tap
+   arrives first. Progress is kept for 30s (each tap within 10s of
+   the last), so even if the page scrolls, scrolling back up and
+   continuing the taps still counts. Extra taps on the wrong button
+   or elsewhere do not reset progress. Nothing changes visually
+   until the final tap. Success unlocks the sign-in form in memory
+   only for 2 minutes; refreshing or typing #login directly stays
+   locked. Real security is Firebase Auth + Firestore rules. */
+let gateUntil=0,gateStage=0,gateCount=0,gateFirst=0,gateLast=0,gateNavTimer=0;
 const gateOpen=()=>Date.now()<gateUntil;
-function resetGateTaps(){gateTaps=0;gateFirst=0;gateLast=0;}
+function resetGateTaps(){gateStage=0;gateCount=0;gateFirst=0;gateLast=0;clearTimeout(gateNavTimer);gateNavTimer=0;}
 document.addEventListener("click",e=>{
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  if(loggedIn()||view==="login")return; // only public pages listen
  if(!e.target.closest||!document.querySelector(".pubtop"))return;
- if(!e.target.closest("[data-gate-logo]"))return; // either logo only; ignore other taps
- e.preventDefault(); // logo taps never navigate
- const now=Date.now();
- if(gateTaps&&(now-gateLast>3000||now-gateFirst>15000))resetGateTaps(); // stale: this tap starts a fresh count
- if(!gateTaps)gateFirst=now;
- gateTaps++;gateLast=now;
- if(gateTaps>=5){resetGateTaps();gateUntil=now+120000;location.hash="#login";render();}
+ const btn=e.target.closest("[data-gate]");
+ if(!btn){clearTimeout(gateNavTimer);gateNavTimer=0;return;} // other taps: keep progress, cancel pending scroll
+ e.preventDefault(); // gate buttons navigate via the delayed timer below
+ const kind=btn.dataset.gate,now=Date.now();
+ if(gateFirst&&(now-gateLast>10000||now-gateFirst>30000)){gateStage=0;gateCount=0;gateFirst=0;} // stale: fresh sequence
+ if(!gateCount)gateFirst=now;
+ gateLast=now;
+ clearTimeout(gateNavTimer);gateNavTimer=0;
+ if(gateStage===0&&kind==="about"){
+  gateCount++;
+  if(gateCount>=5){gateStage=1;gateCount=0;return;} // armed: stay put for the businesses taps
+ }else if(gateStage===1&&kind==="businesses"){
+  gateCount++;
+  if(gateCount>=2){resetGateTaps();gateUntil=now+120000;location.hash="#login";render();return;}
+ }
+ // Wrong button for this stage: keep progress, fall through to normal scroll.
+ // Normal-visitor path: scroll to the section if no further gate tap comes.
+ const target=kind==="about"?"about":"businesses";
+ gateNavTimer=setTimeout(()=>{
+  gateNavTimer=0;
+  if(location.hash==="#"+target){const sec=document.getElementById(target);if(sec)sec.scrollIntoView();}
+  else location.hash="#"+target;
+ },1600);
 },true);
 
 /* Dark mode: persistent per device, first visit follows the phone. */
@@ -753,7 +772,7 @@ const brand=(variant)=>variant==="green"
  :`<img class="brandlogo" src="logo-white.png" alt="Moodli Financial Foundation"><span class="brandsub">COLLECTIVES</span>`;
 function publicShell(inner){
  return `<header class="topbar pubtop">
-   <a class="brand" href="#home" data-gate-logo aria-label="Moodli Collectives home">${brand()}</a>
+   <a class="brand" href="#home" aria-label="Moodli Collectives home">${brand()}</a>
    <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
    ${themeBtn()}
   </header>${inner}
@@ -767,10 +786,10 @@ function publicShell(inner){
 function homePage(){
  return publicShell(`<main class="pubmain">
   <section class="hero">
-   <div class="herologowrap" data-gate-logo><img class="herologo" src="logo.png" alt="Moodli Financial Foundation" draggable="false"></div><p class="eyebrow">MOODLI COLLECTIVES</p>
+   <div class="herologowrap"><img class="herologo" src="logo.png" alt="Moodli Financial Foundation" draggable="false"></div><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Many businesses.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the one company behind our businesses — AnaCo, xyzstreettools, Startedfi and more to come. Digital businesses built lean, run daily, and improved in the open.</p>
-   <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a></div>
+   <div class="btnrow"><a class="btn" href="#businesses" data-gate="businesses">See our businesses</a><a class="btn ghost" href="#about" data-gate="about">About us</a></div>
   </section>
   <section id="businesses"><h2 class="pubh">Our businesses</h2><div class="companygrid">
    <article class="card company"><span class="pill">Wallet · Games</span><h3>AnaCo</h3>
