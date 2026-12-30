@@ -773,7 +773,7 @@ const brand=(variant)=>variant==="green"
 function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home" aria-label="Moodli Collectives home">${brand()}</a>
-   <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#login"><b>Login</b></a></nav>
+   <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#login"><b>Company Login</b></a></nav>
    ${themeBtn()}
   </header>${inner}
   <footer class="pubfoot" id="contact">
@@ -789,7 +789,7 @@ function homePage(){
    <div class="herologowrap"><img class="herologo" src="logo.png" alt="Moodli Financial Foundation" draggable="false"></div><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Many businesses.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the one company behind our businesses — AnaCo, xyzstreettools, Startedfi and more to come. Digital businesses built lean, run daily, and improved in the open.</p>
-   <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a><a class="btn ghost" href="#login">Login</a></div>
+   <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a><a class="btn ghost" href="#login">Company Login</a></div>
   </section>
   <section id="businesses"><h2 class="pubh">Our businesses</h2><div class="companygrid">
    <article class="card company"><span class="pill">Wallet · Games</span><h3>AnaCo</h3>
@@ -830,7 +830,7 @@ function loginPage(){
  return publicShell(`<main class="pubmain loginwrap">
   <form class="card logincard" id="loginForm">
    <div class="brand loginbrand">${brand("green")}</div>
-   <h1>Sign in</h1><p class="sub">Authorised access only.</p>
+   <h1>Company Login</h1><p class="sub">Staff only. Authorised access only.</p>
    ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="Email">
    <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">`
    :`<label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">`}
