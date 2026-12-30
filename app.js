@@ -411,18 +411,111 @@ function presenceControls(){
  ${["boss","w1"].map(id=>{const x=personById(id);return `<div class="row" style="margin-top:10px"><div class="grow">${personChip(x)} <span class="meta">${esc(db.presence[id]||"away")}</span></div>
  <div class="btnrow" style="margin:0">${["online","busy","away"].map(st=>`<button class="btn small ${db.presence[id]===st?"":"ghost"}" data-presence="${id}:${st}">${st}</button>`).join("")}</div></div>`}).join("")}</div>`;
 }
+
+/* ===== Isometric cutaway HQ (reference: cutaway building, labelled
+   departments around a courtyard, reception at the front) ===== */
+const ISO_ZONES=[
+ {id:"ceo",label:["CEO","EXECUTIVE SUITE"],lx:105,ly:205,x:0,y:3.4,w:2.6,h:2.2,fill:"#f3e7d3",room:"ceo",seats:[{person:"boss"}]},
+ {id:"dev",label:["DEVELOPMENT &","ENGINEERING"],lx:285,ly:72,x:0,y:0,w:3.4,h:3.2,fill:"#e8edf2",dept:"Dev",seats:2},
+ {id:"marketing",label:["MARKETING &","ADVERTISING"],lx:655,ly:82,x:3.6,y:0,w:2.8,h:2.4,fill:"#f6efe4",dept:"Sales/Content",seatIdx:1,seats:1},
+ {id:"content",label:["CONTENT & CREATIVE","DEVELOPMENT"],lx:845,ly:150,x:6.6,y:0,w:2.6,h:2.4,fill:"#ece7f2",dept:"Sales/Content",seatIdx:0,seats:1},
+ {id:"data",label:["ANALYSIS &","DATA SCIENCE"],lx:935,ly:255,x:9.4,y:0.6,w:2.2,h:2.6,fill:"#e6f0ee",dept:"Tracker/Data",seats:1},
+ {id:"support",label:["SUPPORT & SALES"],lx:900,ly:548,x:9.4,y:3.4,w:2.2,h:2.2,fill:"#eef2e6",dept:"Support/Sales",seats:1},
+ {id:"trading",label:["TRADING FLOOR"],lx:790,ly:615,x:6.8,y:4.6,w:4.8,h:2.4,fill:"#e9f2e9",room:"trading",dept:"Trading",seats:2},
+ {id:"steve",label:["MANAGER'S OFFICE"],lx:255,ly:650,x:2.8,y:3.4,w:2.2,h:2.2,fill:"#e2efe7",room:"steve",seats:[{person:"w1"}]},
+ {id:"meeting",label:["MEETING ROOM"],lx:545,ly:650,x:5.2,y:2.6,w:2.4,h:1.8,fill:"#f2f2ee",room:"meeting",seats:0},
+ {id:"reception",label:["FRONT ENTRANCE","& RECEPTION"],lx:120,ly:545,x:2.8,y:5.8,w:3.6,h:1.6,fill:"#f7f3ea",room:"lounge",seats:0}
+];
+function isoPt(x,y){return [500+(x-y)*44,120+(x+y)*22];}
+function isoPoly(x,y,w,h){return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>isoPt(a,b).join(",")).join(" ");}
+function isoDesk(cx,cy,person,vacant){
+ const [px,py]=isoPt(cx,cy);
+ const top=[[cx-.42,cy-.3],[cx+.42,cy-.3],[cx+.42,cy+.3],[cx-.42,cy+.3]].map(([a,b])=>isoPt(a,b).join(",")).join(" ");
+ let face="";
+ if(vacant){face=`<circle cx="${px}" cy="${py-34}" r="17" fill="#fff" stroke="#9db3a6" stroke-dasharray="4 3"/><text x="${px}" y="${py-27}" text-anchor="middle" font-size="22" fill="#7d9687" font-weight="700">+</text>`;}
+ else if(person){const src=avatarSrc(person);
+  face=src?`<clipPath id="clip-${esc(person.id)}"><circle cx="${px}" cy="${py-36}" r="19"/></clipPath><image href="${esc(src)}" x="${px-19}" y="${py-55}" width="38" height="38" clip-path="url(#clip-${esc(person.id)})" preserveAspectRatio="xMidYMid slice"/><circle cx="${px}" cy="${py-36}" r="19" fill="none" stroke="#fff" stroke-width="3"/>`
+  :`<circle cx="${px}" cy="${py-36}" r="19" fill="#01694f" stroke="#fff" stroke-width="3"/><text x="${px}" y="${py-29}" text-anchor="middle" font-size="17" fill="#fff" font-weight="800">${esc(initials(person.name))}</text>`;
+  const st=db.presence[person.id]||"away";const col=st==="online"?"#22c55e":st==="busy"?"#f59e0b":"#9ca3af";
+  face+=`<circle cx="${px+15}" cy="${py-22}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`;}
+ const plate=person&&person.id==="boss"
+  ?`<g><rect x="${px-64}" y="${py+14}" width="128" height="34" rx="5" fill="url(#goldgrad)" stroke="#8a6d1f" stroke-width="2"/><text x="${px}" y="${py+31}" text-anchor="middle" font-size="17" font-weight="900" fill="#4a3705">Boss vyson</text><text x="${px}" y="${py+46}" text-anchor="middle" font-size="12" font-weight="800" fill="#6b520c">CEO / FOUNDER</text></g>`
+  :person?`<g><rect x="${px-48}" y="${py+14}" width="96" height="30" rx="5" fill="#fff" stroke="#01694f" stroke-width="1.6"/><text x="${px}" y="${py+30}" text-anchor="middle" font-size="15" font-weight="900" fill="#17352a">${esc(person.name)}</text><text x="${px}" y="${py+43}" text-anchor="middle" font-size="10.5" fill="#5b7267">${esc((person.role||"").slice(0,24))}</text></g>`
+  :`<g><rect x="${px-36}" y="${py+14}" width="72" height="24" rx="5" fill="#ffffffcc" stroke="#9db3a6" stroke-dasharray="5 4"/><text x="${px}" y="${py+33}" text-anchor="middle" font-size="13" font-weight="800" fill="#7d9687">VACANCY</text></g>`;
+ return `<g class="isodesk"><polygon points="${top}" fill="#b98a5b" stroke="#8a5a33" stroke-width="2"/>
+  <rect x="${px-17}" y="${py-24}" width="34" height="22" rx="3" fill="#1f2937"/><rect x="${px-14}" y="${py-21}" width="28" height="16" fill="#7dd3fc"/>
+  ${face}${plate}</g>`;
+}
+function zoneSeats(z){
+ if(Array.isArray(z.seats))return z.seats.map(s=>personById(s.person));
+ if(!z.seats)return[];
+ const filled=db.workers.filter(w=>w.dept===z.dept);
+ const start=z.seatIdx||0;const out=[];
+ for(let i=0;i<z.seats;i++)out.push(filled[start+i]||null);
+ return out;
+}
+function isoBuilding(){
+ const W=11.8,H=7.6;
+ const slab=isoPoly(-.7,-.7,W+1.4,H+1.4),grass=isoPoly(-.45,-.45,W+.9,H+.9),floor=isoPoly(0,0,W,H);
+ const [sx1,sy1]=isoPt(-.7,H+.7),[sx2,sy2]=isoPt(W+.7,H+.7),[sx3,sy3]=isoPt(W+.7,-.7);
+ let g="";
+ /* courtyard */
+ g+=`<polygon points="${isoPoly(5.2,4.6,1.4,1.2)}" fill="#cfe3c2" stroke="#8fae7d" stroke-width="2"/>`;
+ [[5.55,4.9],[6.25,5.35],[5.9,5.6]].forEach(([x,y])=>{const [px,py]=isoPt(x,y);g+=`<circle cx="${px}" cy="${py-16}" r="17" fill="#5d9c59"/><rect x="${px-3}" y="${py-4}" width="6" height="14" fill="#7a5230"/>`;});
+ for(const z of [...ISO_ZONES].sort((a,b)=>(a.id==="ceo")-(b.id==="ceo"))){
+  const href=z.room?`#room-${z.room}`:"#workers";
+  const [zx,zy]=isoPt(z.x+z.w/2,z.y+z.h/2);
+  const lx=z.lx,ly=z.ly;const labelY=ly-(z.label.length-1)*24;
+  const seats=zoneSeats(z);
+  const cols=Math.max(1,Math.ceil(Math.sqrt(seats.length||1)));
+  let desks="";
+  seats.forEach((person,i)=>{
+   const col=i%cols,row=Math.floor(i/cols);
+   const cx=z.x+z.w*(cols===1?.5:(col+1)/(cols+1))+(z.id==="ceo"?-.55:0);
+   const cy=z.y+z.h*(seats.length<=2?.52:.38+row*.34);
+   desks+=isoDesk(cx,cy,person,!person);
+  });
+  let props="";
+  if(z.id==="reception"){const [px,py]=isoPt(z.x+z.w/2,z.y+z.h/2);props=`<ellipse cx="${px}" cy="${py+8}" rx="66" ry="20" fill="#a97443"/><ellipse cx="${px}" cy="${py}" rx="66" ry="20" fill="#c58a4e"/><image href="icon.png" x="${px-20}" y="${py-58}" width="40" height="40"/><text x="${px}" y="${py+6}" text-anchor="middle" font-size="14" font-weight="900" fill="#fff">MOODLI</text>`;}
+  if(z.id==="meeting"){const [px,py]=isoPt(z.x+z.w/2,z.y+z.h/2);props=`<polygon points="${isoPoly(z.x+.5,z.y+.45,z.w-1,z.h-.9)}" fill="#8a5a33"/><text x="${px}" y="${py+5}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">🤝</text>`;}
+  if(z.id==="dev"){props=[0,1,2].map(i=>{const [px,py]=isoPt(z.x+2.55+i*.32,z.y+.32);return `<rect x="${px-11}" y="${py-42}" width="22" height="46" fill="#243447"/><rect x="${px-8}" y="${py-38}" width="16" height="5" fill="#38bdf8"/>`;}).join("");}
+  g+=`<a href="${href}" class="isozone" aria-label="${esc(z.label.join(" "))}">
+   <polygon points="${isoPoly(z.x,z.y,z.w,z.h)}" fill="${z.fill}" stroke="#b9c4bb" stroke-width="2.5"/>
+   <polyline points="${isoPt(z.x,z.y+z.h).join(",")} ${isoPt(z.x,z.y).join(",")} ${isoPt(z.x+z.w,z.y).join(",")}" fill="none" stroke="#8fa398" stroke-width="7" stroke-linejoin="round" opacity=".55"/>
+   ${props}${desks}
+   <text x="${lx}" y="${labelY}" text-anchor="middle" class="isolabel">${z.label.map((t,i)=>`<tspan x="${lx}" dy="${i?24:0}">${esc(t)}</tspan>`).join("")}</text>
+   <line x1="${lx}" y1="${ly+10}" x2="${zx}" y2="${zy-30}" stroke="#9db3a6" stroke-width="2"/></a>`;
+ }
+ return `<div class="isowrap"><svg class="isobuilding" viewBox="0 0 1000 730" role="img" aria-label="Moodli HQ isometric office building">
+  <defs><linearGradient id="goldgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e08a"/><stop offset=".55" stop-color="#d4af37"/><stop offset="1" stop-color="#a9821e"/></linearGradient></defs>
+  <polygon points="${slab}" fill="#d8d2c4"/>
+  <polygon points="${sx1},${sy1} ${sx2},${sy2} ${sx2},${sy2+26} ${sx1},${sy1+26}" fill="#8a7a5f"/>
+  <polygon points="${sx2},${sy2} ${sx3},${sy3} ${sx3},${sy3+26} ${sx2},${sy2+26}" fill="#6f6049"/>
+  <polygon points="${grass}" fill="#a9c98e"/>
+  <polygon points="${floor}" fill="#eef0ea" stroke="#c3ccc2" stroke-width="3"/>
+  ${g}
+  <text x="500" y="712" text-anchor="middle" class="isocaption">MOODLI HQ — tap a department to enter · 8 worker seats + Steve</text>
+ </svg></div>`;
+}
+function plan2d(){
+ return `<div class="plan2d">${ISO_ZONES.map(z=>{
+  const seats=zoneSeats(z);
+  return `<a class="planzone" href="${z.room?"#room-"+z.room:"#workers"}" style="background:${z.fill}">
+   <span class="planlabel">${esc(z.label.join(" "))}</span>
+   <span class="planseats">${seats.length?seats.map(p=>p?personChip(p):'<span class="personchip vacancy">＋ Vacancy</span>').join(""):'<span class="meta">Shared space</span>'}</span></a>`;
+ }).join("")}<div class="planzone courtyard"><span class="planlabel">COURTYARD</span><span class="meta">🌳 Break + gist space</span></div></div>`;
+}
+
 views.office=function(){
  const m=officeMode();
  return `${pageHead("Office","Moodli HQ — everybody has a desk. Steve and Darling are in, boss.")}
  ${officeModeToggle()}
  <div class="hq mode-${m}"><div class="hqsign"><img src="logo-white.png" alt="Moodli"><span>MOODLI HQ · ${people().length} people · 8 worker seats + Steve</span></div>
- ${companyFloor()}
+ ${m==="3d"?isoBuilding():plan2d()}
  <h2 class="hqroomshead">Rooms — tap to enter</h2>
- <div class="floorplan">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
-  return `<a class="room scene ${r.cls}" href="#room-${r.id}">
-   <span class="roomwall"><span class="roomname">${esc(r.name)}</span><span class="roomowner">${esc(r.owner)}</span><span class="props">${ROOM_SCENE[r.id]||""}</span></span>
-   <span class="roomfloor">${occ.length?occ.map(x=>deskHtml(x,"roomdesk",false)).join(""):'<span class="emptyroom">Empty desk</span>'}</span>
-   <span class="roomfoot">${ts.length?ts.length+" task"+(ts.length===1?"":"s")+" inside · ":""}Tap to enter →</span></a>`}).join("")}</div></div>
+ <div class="roomlist">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
+  return `<a class="card row tapcard" href="#room-${r.id}"><span class="roomemoji">${(ROOM_SCENE[r.id]||"🏢").split(" ")[0]}</span>
+   <span class="grow"><span class="name">${esc(r.name)}</span><span class="meta" style="display:block">${esc(r.owner)}${occ.length?" · "+occ.map(x=>esc(x.name)).join(", "):" · empty"}${ts.length?" · "+ts.length+" task"+(ts.length===1?"":"s"):""}</span></span><span>→</span></a>`}).join("")}</div></div>
  ${voiceBar("office","hq","whole office")}
  <details class="card addbox"><summary class="addsummary">Set online / busy / away</summary>${presenceControls()}</details>
  <h2>Who is where</h2>${people().map(x=>`<div class="card row">${avatarHtml(x)}

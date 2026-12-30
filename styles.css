@@ -263,3 +263,18 @@ body.modalopen{overflow:hidden}
 .emptyroom.dark{background:rgba(0,0,0,.38)}
 @media(max-width:560px){.execrow{grid-template-columns:1fr 1fr}.deskunit{width:118px}.desk3d{width:104px}.execdesk .desk3d{width:132px}.nameplate{min-width:96px}.modetoggle{top:56px}}
 @media(min-width:760px){.deskunit{width:148px}.companyfloor{padding:20px 18px 24px}}
+
+/* ===== Isometric cutaway HQ ===== */
+.isowrap{background:linear-gradient(180deg,#eef3f6,#e2ebef);border-radius:18px;padding:6px 2px 2px;box-shadow:0 18px 40px rgba(10,40,28,.22);overflow:hidden}
+.isobuilding{width:100%;height:auto;display:block}
+.isolabel{font-size:21px;font-weight:900;fill:#22312a;letter-spacing:.4px;paint-order:stroke;stroke:#eef3f6;stroke-width:5px}
+.isocaption{font-size:17px;font-weight:800;fill:#47604f;letter-spacing:1px}
+.isozone{cursor:pointer}
+.isozone:hover polygon:first-child{filter:brightness(1.05)}
+.plan2d{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.planzone{border:2px solid #c3ccc2;border-radius:14px;padding:14px;min-height:104px;display:flex;flex-direction:column;gap:10px;color:inherit;text-decoration:none}
+.planlabel{font-weight:900;font-size:13px;letter-spacing:.6px;color:#22312a}
+.planseats{display:flex;flex-wrap:wrap;gap:6px}
+.planzone.courtyard{background:#e3efda;align-items:flex-start}
+.roomlist{display:flex;flex-direction:column;gap:8px}
+.roomemoji{font-size:26px}
