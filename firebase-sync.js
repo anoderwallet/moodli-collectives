@@ -50,8 +50,8 @@
      encodeURIComponent(cfg.apiKey),
      {method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({email,password,returnSecureToken:true})});
-   if(cfg.ceoUid&&d.localId!==cfg.ceoUid)
-     throw new Error("This account is not the CEO account.");
+   if(!cfg.ceoUid||d.localId!==cfg.ceoUid||!d.idToken||!d.refreshToken)
+     throw new Error("Access denied."); // fail closed, no detail
    storeSession({id_token:d.idToken,refresh_token:d.refreshToken,uid:d.localId,
      expires_at:Date.now()+((parseInt(d.expiresIn,10)||3600)*1000),
      email:d.email||email});
@@ -83,6 +83,8 @@
        encodeURIComponent(cfg.apiKey),
        {method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
         body:body.toString()});
+     if(!cfg.ceoUid||(d.user_id&&d.user_id!==cfg.ceoUid)||session.uid!==cfg.ceoUid)
+       {storeSession(null);state="signed-out";return false;}
      storeSession({id_token:d.id_token,refresh_token:d.refresh_token,
        uid:d.user_id||session.uid,
        expires_at:Date.now()+((parseInt(d.expires_in,10)||3600)*1000),
@@ -181,7 +183,7 @@
  const strip=r=>{const o=Object.assign({},r);delete o._docId;return o;};
 
  async function pull(db){
-   if(!configured||!(await ensureFresh()))return false;
+   if(!configured||!session||session.uid!==cfg.ceoUid||!(await ensureFresh()))return false;
    const [workers,tasks,approvals,messages,meetings,presence]=
      await Promise.all(COLLECTIONS.map(listCollection));
    if(!workers.length&&!tasks.length)return false; // empty backend: caller seeds it
@@ -203,7 +205,7 @@
    return true;
  }
  async function push(db){
-   if(!configured||!session)return;
+   if(!configured||!session||session.uid!==cfg.ceoUid)return;
    if(pushing){pushQueued=true;return;}
    pushing=true;
    try{
@@ -222,7 +224,7 @@
    finally{pushing=false;if(pushQueued){pushQueued=false;push(db);}}
  }
  function queuePush(db){
-   if(!configured||!session)return;
+   if(!configured||!session||session.uid!==cfg.ceoUid)return;
    clearTimeout(pushTimer);pushTimer=setTimeout(()=>push(db),600);
  }
 
@@ -231,7 +233,7 @@
    get state(){return state},
    get email(){return session?session.email:null},
    get uid(){return session?session.uid:null},
-   signedIn:()=>!!session&&session.expires_at>Date.now()-86400000, // refresh attempted on use
+   signedIn:()=>!!session&&!!cfg.ceoUid&&session.uid===cfg.ceoUid&&!!session.refresh_token,
    signIn,sendPasswordReset,signOut,ensureFresh,pull,push,queuePush,
    _encode:encode,_decode:decode // exposed for validation tests
  };

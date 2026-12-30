@@ -329,3 +329,45 @@ body.modalopen{overflow:hidden}
 .memberrow{flex-wrap:wrap}.memberrow .movePerson{display:flex;gap:6px;align-items:center}
 .memberrow .movePerson select{width:auto;max-width:150px;min-height:38px;padding:6px}
 .invitebar{margin-top:12px}.invitebar select{flex:1;min-width:0}
+
+/* ===== Dark mode (toggle in header, persistent) ===== */
+.themetoggle{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;width:42px;height:42px;font-size:18px;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
+.themetoggle:active{background:rgba(255,255,255,.3)}
+html[data-theme="dark"] body{background:#0c1511;color:#e8f2ec}
+html[data-theme="dark"] a{color:#4cc79a}
+html[data-theme="dark"] .card,html[data-theme="dark"] .stat,html[data-theme="dark"] .bubble,html[data-theme="dark"] .quick,html[data-theme="dark"] .room,html[data-theme="dark"] .modalcard,html[data-theme="dark"] .groupcomposer{background:#15211b;border-color:#26382f;color:#e8f2ec}
+html[data-theme="dark"] .sub,html[data-theme="dark"] .meta,html[data-theme="dark"] .col h3,html[data-theme="dark"] .roomowner,html[data-theme="dark"] .empty,html[data-theme="dark"] .modelbar{color:#9db3a6}
+html[data-theme="dark"] .hero h1,html[data-theme="dark"] .pubh,html[data-theme="dark"] .roomname,html[data-theme="dark"] .modalcard h2,html[data-theme="dark"] .connectsteps b,html[data-theme="dark"] .depthead h3{color:#eef7f1}
+html[data-theme="dark"] .lead,html[data-theme="dark"] .company p,html[data-theme="dark"] .agenda,html[data-theme="dark"] .connectsteps span{color:#b7c9be}
+html[data-theme="dark"] .eyebrow,html[data-theme="dark"] .stat b,html[data-theme="dark"] .roomfoot,html[data-theme="dark"] .addsummary,html[data-theme="dark"] .linkbtn{color:#4cc79a}
+html[data-theme="dark"] .herologo,html[data-theme="dark"] .loginbrand .brandlogo,html[data-theme="dark"] .drawerbrand .brandlogo{filter:brightness(0) invert(1)}
+html[data-theme="dark"] .loginbrand .brandsub,html[data-theme="dark"] .drawerbrand .brandsub{color:#4cc79a}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#0f1a15;border-color:#2c4237;color:#e8f2ec}
+html[data-theme="dark"] form.card label,html[data-theme="dark"] .logincard label,html[data-theme="dark"] .addbox form label,html[data-theme="dark"] #connectMuseForm label,html[data-theme="dark"] form.meetingNotes label{color:#b7c9be}
+html[data-theme="dark"] .btn.ghost,html[data-theme="dark"] details.more summary,html[data-theme="dark"] .deskvoice{background:#15211b;color:#4cc79a;border-color:#2c7a5c}
+html[data-theme="dark"] .bottomnav{background:#101b15;border-color:#26382f}
+html[data-theme="dark"] .bottomnav a{color:#9db3a6}
+html[data-theme="dark"] .bottomnav a.active{color:#4cc79a}
+html[data-theme="dark"] .menulist a{color:#e8f2ec;border-bottom-color:#223329}
+html[data-theme="dark"] .tapcard,html[data-theme="dark"] .stat,html[data-theme="dark"] .meetingpeople a.personchip{color:#e8f2ec}
+html[data-theme="dark"] .personchip{background:#1a2a21;border-color:#2c4237;color:#e8f2ec}
+html[data-theme="dark"] .pill{background:#173528;color:#6fd8ae}
+html[data-theme="dark"] .pill.todo{background:#223129;color:#b7c9be}
+html[data-theme="dark"] .pill.doing{background:#3a2f10;color:#e8c860}
+html[data-theme="dark"] .pill.review{background:#3d2413;color:#f0a56e}
+html[data-theme="dark"] .pill.done{background:#173528;color:#6fd8ae}
+html[data-theme="dark"] .pill.high,html[data-theme="dark"] .pill.rejected{background:#3d1a1a;color:#f08a8a}
+html[data-theme="dark"] .alertcard{background:#2a1d10;border-color:#e67e22}
+html[data-theme="dark"] .okcard,html[data-theme="dark"] .connectcard,html[data-theme="dark"] .voicecard{background:#12261c;border-color:#2c7a5c}
+html[data-theme="dark"] .connectsteps li{background:#101b15;border-color:#26382f}
+html[data-theme="dark"] .modalclose{background:#1a2a21;border-color:#2c4237;color:#e8f2ec}
+html[data-theme="dark"] .orgdept{background:#101b15;border-color:#26382f}
+html[data-theme="dark"] .room.big{background:#12261c}
+html[data-theme="dark"] .quick:active{background:#173528}
+html[data-theme="dark"] .modetoggle{background:#101b15;border-color:#26382f}
+html[data-theme="dark"] .modetoggle button{color:#b7c9be}
+html[data-theme="dark"] .modetoggle button.active{background:#01694f;color:#fff}
+html[data-theme="dark"] .drawer{background:#101b15;border-right-color:#26382f}
+html[data-theme="dark"] .drawer a{color:#e8f2ec}
+html[data-theme="dark"] .drawer a.active{background:#173528;color:#6fd8ae}
+html[data-theme="dark"] .chev{color:#5f7a6a}

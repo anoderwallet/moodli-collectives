@@ -109,13 +109,14 @@ const NEXT_STEP={todo:["doing","▶ Start work"],doing:["review","Send for appro
 const pageHead=(title,sub,action="")=>`<div class="pagehead"><div class="grow"><h1>${title}</h1><p class="sub">${sub}</p></div>${action}</div>`;
 const isConnected=w=>w.id==="w1"||w.conn==="active"||w.conn==="connected";
 const connPill=w=>isConnected(w)?'<span class="pill done">connected</span>':'<span class="pill review">pending invite</span>';
-/* --- CEO login gate (MVP, client-side only) ---
-   Default demo PIN: 2027 — change it in Settings after first login.
-   The PIN is stored salted+hashed in localStorage, never in plain text,
-   but a static site cannot truly secure data: anyone with device/browser
-   access could inspect localStorage. Real security needs a backend. */
+/* --- CEO access ---
+   Public pages carry no sign-in entry point. The sign-in form is only
+   rendered after an in-memory, short-lived unlock (see the tap sequence
+   below); a direct #login visit or a refresh stays locked. Real security
+   is Firebase Auth + Firestore rules locked to the CEO uid — the hidden
+   entry only removes the target from sight. No default credential exists:
+   without the backend, sign-in fails closed. */
 const AUTH_KEY="moodli-ceo-auth-v1", SESSION_KEY="moodli-ceo-session";
-const DEFAULT_PIN="2027";
 const backend=()=>window.MoodliSync&&MoodliSync.configured;
 const loggedIn=()=>backend()?MoodliSync.signedIn():sessionStorage.getItem(SESSION_KEY)==="1";
 async function hashPin(pin,salt){
@@ -129,17 +130,63 @@ async function hashPin(pin,salt){
  return "fb"+(h1>>>0).toString(16)+(h2>>>0).toString(16);
 }
 const getAuth=()=>{try{return JSON.parse(localStorage.getItem(AUTH_KEY))}catch(e){return null}};
-const usingDefaultPin=()=>!getAuth();
+const usingDefaultPin=()=>false;
 async function checkPin(pin){
  const a=getAuth();
- if(!a)return pin===DEFAULT_PIN;
+ if(!a)return false; // fail closed: no default PIN
  return (await hashPin(pin,a.salt))===a.hash;
 }
 async function setPin(pin){
  const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
  localStorage.setItem(AUTH_KEY,JSON.stringify({salt,hash:await hashPin(pin,salt)}));
 }
-async function logout(){if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
+async function logout(){gateUntil=0;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
+
+/* Hidden entry sequence — deliberately hard, zero feedback:
+   5 taps on the header logo, each within 900ms of the last and all five
+   inside 3.5s, then ONE tap on the footer copyright line within 4s.
+   Any other tap anywhere on a public page resets progress instantly
+   (a 6th logo tap or an early footer tap included). Nothing changes
+   visually at any stage — no counter, colour, sound or vibration.
+   Success unlocks the sign-in form in memory only for 2 minutes;
+   refreshing or typing #login directly stays locked. */
+let gateUntil=0,gateTaps=0,gateFirst=0,gateLast=0,gateArmedAt=0;
+const gateOpen=()=>Date.now()<gateUntil;
+function resetGateTaps(){gateTaps=0;gateFirst=0;gateLast=0;gateArmedAt=0;}
+document.addEventListener("click",e=>{
+ const view=(location.hash.replace("#","")||"home").split("?")[0];
+ if(loggedIn()||view==="login")return; // only public pages listen
+ if(!e.target.closest||!document.querySelector(".pubtop"))return;
+ const now=Date.now();
+ const onLogo=!!e.target.closest(".pubtop .brand");
+ const onFooterMark=!!e.target.closest(".pubfoot .meta");
+ if(onLogo)e.preventDefault(); // logo taps never navigate
+ if(gateArmedAt){ // five done: only the footer mark, in time, counts
+  if(onFooterMark&&now-gateArmedAt<=4000){
+   resetGateTaps();gateUntil=now+120000;location.hash="#login";render();
+  }else resetGateTaps(); // wrong/late tap: start over, silently
+  return;
+ }
+ if(!onLogo){resetGateTaps();return;} // any wrong tap resets
+ if(gateTaps&&now-gateLast>900){resetGateTaps();return;} // too slow
+ if(!gateTaps)gateFirst=now;
+ gateTaps++;gateLast=now;
+ if(now-gateFirst>3500){resetGateTaps();return;}
+ if(gateTaps===5)gateArmedAt=now;
+},true);
+
+/* Dark mode: persistent per device, first visit follows the phone. */
+const THEME_KEY="moodli-theme";
+const themeBtn=()=>`<button class="themetoggle" type="button" data-theme-toggle aria-label="Toggle dark mode">${document.documentElement.dataset.theme==="dark"?"☀️":"🌙"}</button>`;
+document.addEventListener("click",e=>{
+ if(!e.target.closest||!e.target.closest("[data-theme-toggle]"))return;
+ const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
+ document.documentElement.dataset.theme=next;
+ try{localStorage.setItem(THEME_KEY,next)}catch(err){}
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.content=next==="dark"?"#0c1511":"#01694f";
+ document.querySelectorAll("[data-theme-toggle]").forEach(b=>b.textContent=next==="dark"?"☀️":"🌙");
+});
 
 /* ===== Connect your Muse (backend only) =====
    One pairing invite connects one Muse only. This website cannot pair a
@@ -177,7 +224,7 @@ function connectModalHTML(){
  </div>`;
 }
 function openConnectModal(){
- if(!loggedIn()){location.hash="#login";return;}
+ if(!loggedIn()){location.hash="#home";return;}
  closeConnectModal();
  const holder=document.createElement("div");
  holder.id="connectModal";
@@ -714,7 +761,7 @@ function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home">${brand()}</a>
    <nav class="pubnav"><a href="#home">Home</a><a href="#companies">Companies</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-   ${loggedIn()?'<a class="btn small light" href="#dashboard">Open app</a>':'<a class="btn small light" href="#login">Login</a>'}
+   ${themeBtn()}
   </header>${inner}
   <footer class="pubfoot" id="contact">
    <div class="brand footbrand">${brand()}</div>
@@ -756,8 +803,8 @@ function loginPage(){
  return publicShell(`<main class="pubmain loginwrap">
   <form class="card logincard" id="loginForm">
    <div class="brand loginbrand">${brand("green")}</div>
-   <h1>CEO login</h1><p class="sub">Inner company area — authorised access only.</p>
-   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="CEO email" value="anoderwallet@gmail.com">
+   <h1>Sign in</h1><p class="sub">Authorised access only.</p>
+   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="Email">
    <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">`
    :`<label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">`}
    <p class="meta" id="loginMsg" aria-live="polite"></p>
@@ -771,6 +818,7 @@ function innerShell(view){
  return `<header class="topbar">
   <a class="brand" href="#dashboard">${brand()}</a>
   <div class="ceo"><span>CEO</span><strong>Boss vyson</strong></div>
+  ${themeBtn()}
  </header>
  <main id="app"></main>
  <nav class="bottomnav" aria-label="Main">
@@ -785,11 +833,13 @@ const INNER_VIEWS=["dashboard","office","workers","tasks","approvals","chat","de
 function render(){
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  const root=$("#root");
- if(view==="login"&&!loggedIn()){root.innerHTML=loginPage();bind();window.scrollTo(0,0);return;}
+ if(view==="login"&&!loggedIn()){
+  if(!gateOpen()){location.hash="#home";return;} // direct visit stays locked
+  root.innerHTML=loginPage();bind();window.scrollTo(0,0);return;}
  const isRoom=view.startsWith("room-")&&ROOMS.some(r=>r.id===view.slice(5));
  const isWorker=view.startsWith("worker-")&&db.workers.some(w=>w.id===view.slice(7));
  if(!INNER_VIEWS.includes(view)&&!isRoom&&!isWorker){root.innerHTML=homePage();bind();const sec=document.getElementById(view);if(sec)sec.scrollIntoView();else window.scrollTo(0,0);return;}
- if(!loggedIn()){location.hash="#login";return;} // inner pages never render logged out
+ if(!loggedIn()){location.hash="#home";return;} // inner pages never render logged out, no hint where sign-in lives
  root.innerHTML=innerShell(view);
  $("#app").innerHTML=isRoom?views.room(view.slice(5)):isWorker?views.worker(view.slice(7)):(views[view]||views.dashboard)();
  const tabView=isRoom?"office":isWorker?"workers":view;
@@ -810,24 +860,24 @@ function bind(){
     const changed=purgeFakeWorkers(); // drop fake seed workers from backend data too
     localStorage.setItem(KEY,JSON.stringify(db));
     if(!pulled||changed)await MoodliSync.push(db); // seed backend / prune fake docs
-    location.hash="#dashboard";render();}
-   catch(err){$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>'+esc(err.message)+'</b></span>';}
+    gateUntil=0;location.hash="#dashboard";render();}
+   catch(err){$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>'+(/too many/i.test(err.message)?"Too many attempts — wait a bit and retry.":"Access denied.")+'</b></span>';lf.querySelector('input[name="password"]').value="";}
    return;}
-  if(await checkPin(String(f.get("pin")))){sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
-  else{$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>Wrong PIN.</b></span>';lf.reset();lf.querySelector("input").focus();}};
+  if(await checkPin(String(f.get("pin")))){gateUntil=0;sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
+  else{$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>Access denied.</b></span>';lf.reset();lf.querySelector("input").focus();}};
  const fp=$("#forgotPassword");if(fp)fp.onclick=async()=>{
   const emailInput=lf?lf.querySelector('input[name="email"]'):null;
-  const email=(emailInput&&emailInput.value.trim())||"anoderwallet@gmail.com";
+  const email=(emailInput&&emailInput.value.trim())||"";
   const msg=$("#loginMsg");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
    msg.innerHTML='<span style="color:#c0392b"><b>Enter a valid email address.</b></span>';
    if(emailInput)emailInput.focus();return;}
   fp.disabled=true;fp.textContent="Sending reset email…";msg.textContent="";
   try{
-   await MoodliSync.sendPasswordReset(email);
-   msg.innerHTML='<span style="color:#01694f"><b>Password reset email sent to '+esc(email)+'. Check your inbox (and spam), set a new password, then log in here.</b></span>';
+   await MoodliSync.sendPasswordReset(email).catch(()=>{});
+   msg.innerHTML='<span style="color:#01694f"><b>If that account exists, a reset email is on its way. Check inbox and spam.</b></span>';
   }catch(err){
-   msg.innerHTML='<span style="color:#c0392b"><b>'+esc(err.message)+'</b></span>';
+   msg.innerHTML='<span style="color:#01694f"><b>If that account exists, a reset email is on its way. Check inbox and spam.</b></span>';
   }finally{fp.disabled=false;fp.textContent="Forgot password?";}};
  const cp=$("#changePin");if(cp)cp.onsubmit=async e=>{e.preventDefault();const f=new FormData(cp),msg=$("#pinMsg");
   if(!(await checkPin(String(f.get("current"))))){msg.innerHTML='<span style="color:#c0392b"><b>Current PIN is wrong.</b></span>';return;}

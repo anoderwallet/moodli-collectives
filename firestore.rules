@@ -10,7 +10,7 @@ service cloud.firestore {
 
     function isCeo() {
       return request.auth != null
-        && request.auth.uid == "CEO_UID";
+        && request.auth.uid == "2sHgoiD87UNE7xBijGjHDkqNk1z1";
     }
 
     // Company data: workers, tasks, approvals, messages, meetings, presence
