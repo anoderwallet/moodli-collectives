@@ -144,37 +144,28 @@ async function setPin(pin){
 }
 async function logout(){gateUntil=0;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
-/* Hidden entry sequence — deliberately hard, zero feedback:
-   5 taps on the header logo, each within 900ms of the last and all five
-   inside 3.5s, then ONE tap on the footer copyright line within 4s.
-   Any other tap anywhere on a public page resets progress instantly
-   (a 6th logo tap or an early footer tap included). Nothing changes
-   visually at any stage — no counter, colour, sound or vibration.
+/* Hidden entry — logo only, no visible feedback, phone-friendly:
+   5 taps on the header logo (each within 3s of the last, all five
+   inside 10s) opens the sign-in form directly. No footer tap.
+   Accidental taps elsewhere do NOT reset progress — only running
+   out of time does. Nothing changes visually until the 5th tap.
    Success unlocks the sign-in form in memory only for 2 minutes;
-   refreshing or typing #login directly stays locked. */
-let gateUntil=0,gateTaps=0,gateFirst=0,gateLast=0,gateArmedAt=0;
+   refreshing or typing #login directly stays locked.
+   Real security is Firebase Auth + Firestore rules (CEO uid only). */
+let gateUntil=0,gateTaps=0,gateFirst=0,gateLast=0;
 const gateOpen=()=>Date.now()<gateUntil;
-function resetGateTaps(){gateTaps=0;gateFirst=0;gateLast=0;gateArmedAt=0;}
+function resetGateTaps(){gateTaps=0;gateFirst=0;gateLast=0;}
 document.addEventListener("click",e=>{
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  if(loggedIn()||view==="login")return; // only public pages listen
  if(!e.target.closest||!document.querySelector(".pubtop"))return;
+ if(!e.target.closest(".pubtop .brand"))return; // logo only; ignore other taps
+ e.preventDefault(); // logo taps never navigate
  const now=Date.now();
- const onLogo=!!e.target.closest(".pubtop .brand");
- const onFooterMark=!!e.target.closest(".pubfoot .meta");
- if(onLogo)e.preventDefault(); // logo taps never navigate
- if(gateArmedAt){ // five done: only the footer mark, in time, counts
-  if(onFooterMark&&now-gateArmedAt<=4000){
-   resetGateTaps();gateUntil=now+120000;location.hash="#login";render();
-  }else resetGateTaps(); // wrong/late tap: start over, silently
-  return;
- }
- if(!onLogo){resetGateTaps();return;} // any wrong tap resets
- if(gateTaps&&now-gateLast>900){resetGateTaps();return;} // too slow
+ if(gateTaps&&(now-gateLast>3000||now-gateFirst>10000))resetGateTaps(); // stale: this tap starts a fresh count
  if(!gateTaps)gateFirst=now;
  gateTaps++;gateLast=now;
- if(now-gateFirst>3500){resetGateTaps();return;}
- if(gateTaps===5)gateArmedAt=now;
+ if(gateTaps>=5){resetGateTaps();gateUntil=now+120000;location.hash="#login";render();}
 },true);
 
 /* Dark mode: persistent per device, first visit follows the phone. */

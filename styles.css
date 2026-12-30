@@ -61,10 +61,11 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #ccd8ce;border-ra
 .company p{color:#44554a;line-height:1.55;margin:0 0 12px}
 .company a{font-weight:700}
 .aboutcard{margin-top:12px}.aboutcard .meta{font-size:14px;line-height:1.6}
-.pubfoot{background:#01694f;color:#fff;padding:30px 16px;text-align:center}
+.pubfoot{background:#01694f;color:#fff;padding:44px 16px 56px;text-align:center;min-height:220px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .pubfoot .brand{justify-content:center;color:#fff}
 .pubfoot a{color:#fff;font-weight:700}
-.pubfoot .meta{color:#cfe5d8}
+.pubfoot .meta{color:#cfe5d8;padding:22px 10px;margin:0 -10px;font-size:15px;line-height:1.6}
+.pubtop .brand{padding:12px 14px;margin:-12px -6px;min-height:56px;min-width:56px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .loginwrap{display:flex;justify-content:center;padding-top:48px}
 .logincard{width:100%;max-width:380px;padding:24px}
 .loginbrand{color:#01694f;margin-bottom:14px}
