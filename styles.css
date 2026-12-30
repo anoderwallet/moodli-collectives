@@ -312,3 +312,20 @@ body.modalopen{overflow:hidden}
 .office3d canvas{display:block}
 .modelbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:12.5px;color:#5b7267}
 @media(max-width:560px){.office3d{height:410px}}
+
+/* Meeting Room group chat */
+.meetinghead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.meetinghead h1{margin-top:2px}.meetinghead .sub{margin-bottom:10px}
+.meeting3d .modelwrap{margin-top:0}
+.meeting3d .office3d{height:330px}
+.meeting3d .zonedetail{display:none}
+.meetingpeople{margin-top:12px}
+.meetingpeople a.personchip{color:#14201a}
+.groupchat{margin-bottom:12px}
+.groupcomposer{position:sticky;bottom:74px;z-index:15;background:#fff;border:1px solid #cfe0d4;border-radius:14px;padding:8px;box-shadow:0 10px 28px rgba(10,40,28,.16)}
+@media(max-width:560px){.meeting3d .office3d{height:300px}.groupcomposer select{max-width:118px}}
+
+.memberlist{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.memberrow{flex-wrap:wrap}.memberrow .movePerson{display:flex;gap:6px;align-items:center}
+.memberrow .movePerson select{width:auto;max-width:150px;min-height:38px;padding:6px}
+.invitebar{margin-top:12px}.invitebar select{flex:1;min-width:0}

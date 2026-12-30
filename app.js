@@ -634,18 +634,40 @@ function meetingSection(){
   <label>Agenda (one item per line)</label><textarea name="agenda" rows="4" placeholder="2027 focus&#10;Maven finish&#10;Startedfi next step"></textarea>
   <div class="btnrow"><button class="btn">Schedule meeting</button></div></form>`;
 }
+
+function roomMembersCard(r){
+ const occ=occupants(r.id), others=people().filter(x=>db.personRoom[x.id]!==r.id);
+ return `<div class="card"><div class="name">In this ${r.id==="meeting"?"meeting":"office"} (${occ.length})</div>
+ <div class="memberlist">${occ.length?occ.map(x=>`<div class="row memberrow">${avatarHtml(x)}<div class="grow"><div class="name">${esc(x.name)}${presenceDot(x.id)}</div><div class="meta">${esc(x.role)} · ${esc(db.presence[x.id]||"away")}</div></div>
+ ${x.id==="boss"?"":`<a class="btn small ghost" href="#worker-${x.id}">Private chat</a>`}
+ <form class="movePerson" data-person="${x.id}"><select name="room" aria-label="Move ${esc(x.name)} to">${ROOMS.filter(v=>v.id!==r.id).map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join("")}</select><button class="btn small ghost">Move</button></form></div>`).join(""):'<p class="meta">Nobody here yet — invite someone below.</p>'}</div>
+ ${others.length?`<form id="joinRoom" data-room="${r.id}" class="chatbar invitebar"><select name="person" aria-label="Invite person">${others.map(x=>`<option value="${x.id}">${esc(x.name)} — currently ${esc(roomById(db.personRoom[x.id]).name)}</option>`).join("")}</select><button class="btn">Invite here</button></form>
+ <p class="meta" style="margin-top:8px">Invite anyone into this office, or move people between offices — shared rooms stay organised, private chats stay private.</p>`:'<p class="meta">Everyone is already here.</p>'}</div>`;
+}
 views.room=function(roomId){
  const r=roomById(roomId),occ=occupants(r.id),msgs=db.roomMessages[r.id]||[],ts=roomTasks(r);
+ if(r.id==="meeting"){
+  const all=people();
+  return `<p class="meta"><a href="#office">← Back to Office</a></p>
+  <div class="meetinghead"><div><h1>🤝 Meeting Room</h1><p class="sub">Group chat includes everybody. Invite people in to bring their avatar into the room.</p></div><span class="pill done">${all.length} in company</span></div>
+  <section class="meeting3d" aria-label="3D office visible above group chat">${modelOffice()}</section>
+  ${roomMembersCard(r)}
+  ${voiceBar("room","meeting","Meeting Room group")}
+  <h2>Group chat</h2>
+  <div class="groupchat">${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
+   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No group messages yet. Start the meeting, boss.</p>'}</div>
+  <form class="chatbar roomChat groupcomposer" data-room="meeting">
+   <select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+   <input name="text" required placeholder="Message the whole team...">
+   <button class="btn">Send</button></form>
+  <details class="card addbox" style="margin-top:16px"><summary class="addsummary">Meetings, agenda & notes</summary><div>${meetingSection()}</div></details>`;
+ }
  return `<p class="meta"><a href="#office">← Back to Office</a></p>
  ${officeModeToggle()}
  <div class="roomhero mode-${officeMode()}"><span class="props big">${ROOM_SCENE[r.id]||""}</span><h1>${esc(r.name)}</h1><p class="sub">${esc(r.desc)}</p>
  <div class="deskrow roomdesks">${occ.length?occ.map(x=>deskHtml(x)).join(""):'<span class="emptyroom dark">No desk occupied yet</span>'}</div></div>
  ${voiceBar("room",r.id,r.name)}
- <div class="card"><div class="name">In this room (${occ.length})</div>
- <div class="roomocc" style="margin-top:8px">${occ.length?occ.map(personChip).join(""):'<span class="meta">Nobody here yet.</span>'}</div>
- <form id="joinRoom" data-room="${r.id}" class="chatbar" style="margin-top:12px">
-  <select name="person" style="width:auto">${people().map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>
-  <button class="btn">Join this room</button></form></div>
+ ${roomMembersCard(r)}
  ${(r.id==="ceo"||r.id==="steve")?presenceControls():""}
  ${r.id==="meeting"?meetingSection():""}
  <h2>${r.id==="ceo"?"Waiting your approval":"Linked tasks"} (${ts.length})</h2>
@@ -776,7 +798,7 @@ function render(){
  const badge=$("#apprBadge");if(badge)badge.textContent=n||"";
  window.scrollTo(0,0);
  bind();
- if(view==="office"&&officeMode()==="3d")initOffice3D();
+ if((view==="office"&&officeMode()==="3d")||view==="room-meeting")initOffice3D();
  else if(window.MoodliOffice3D)MoodliOffice3D.dispose();
 }
 function bind(){
@@ -913,6 +935,7 @@ document.addEventListener("submit",e=>{
   location.hash="#workers";render();
   alert(name+" added as pending invite. Steve will generate their pairing invite next.");
  }
+ else if(f.classList.contains("movePerson")){e.preventDefault();db.personRoom[f.dataset.person]=new FormData(f).get("room");save();render();}
  else if(f.id==="joinRoom"){e.preventDefault();db.personRoom[new FormData(f).get("person")]=f.dataset.room;save();render();}
  else if(f.classList.contains("roomChat")){e.preventDefault();const d=new FormData(f),room=f.dataset.room;
   db.roomMessages[room]=db.roomMessages[room]||[];
