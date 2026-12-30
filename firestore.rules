@@ -1,10 +1,26 @@
 rules_version = '2';
 
-// Moodli Collectives — CEO-only access.
-// Replace CEO_UID below with the CEO user's UID
-// (Firebase console → Authentication → Users → User UID),
-// and put the same value in config.js as ceoUid.
-// Everyone else — signed out or signed in as anyone else — gets nothing.
+// Moodli Collectives — CEO full access + allowlisted staff access.
+//
+// TODO BEFORE PUBLISHING: replace every TODO_FIREBASE_UID_* placeholder
+// below with that worker's real Firebase Auth UID (internal-email
+// passcode accounts, see config.js), and put the same UID in
+// config.js staffAllowlist. Until the
+// placeholders are replaced they match no real account, so staff access
+// fails closed and only the CEO can read or write. Do NOT publish this
+// file as "staff-ready" until the placeholders are replaced and a real
+// staff sign-in has been tested.
+//
+// Staff model (least privilege):
+//   - read workers / tasks / approvals / messages / meetings / presence
+//   - create chat messages only, sender forced to their mapped identity,
+//     no update or delete
+//   - create/update only their own presence document
+//   - update only the status field of tasks assigned to them, and only
+//     todo -> doing or doing -> review (no create/delete/reassign, no
+//     self-approval to done)
+//   - no write access to workers, approvals or meetings
+// Everything else is denied by default (no catch-all allow).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -13,13 +29,111 @@ service cloud.firestore {
         && request.auth.uid == "2sHgoiD87UNE7xBijGjHDkqNk1z1";
     }
 
-    // Company data: workers, tasks, approvals, messages, meetings, presence
-    match /workers/{doc}   { allow read, write: if isCeo(); }
-    match /tasks/{doc}     { allow read, write: if isCeo(); }
-    match /approvals/{doc} { allow read, write: if isCeo(); }
-    match /messages/{doc}  { allow read, write: if isCeo(); }
-    match /meetings/{doc}  { allow read, write: if isCeo(); }
-    match /presence/{doc}  { allow read, write: if isCeo(); }
+    // Map a staff UID to their Moodli workerId. TODO: real UIDs.
+    function staffWorkerId() {
+      return request.auth == null ? ""
+        : request.auth.uid == "CFLWcAGf5ZZAQYyqqDwtmLFjKdq1" ? "w-darling"
+        : request.auth.uid == "4530GDFz43OetbHL7d1Crpg5Mqq1" ? "w-david"
+        : request.auth.uid == "b3T0T2z31vcfhWrAg14V7bT0TiX2" ? "w-king"
+        : request.auth.uid == "QpSMP4Qovwd1HOJgKZtlbIOPseb2" ? "w-maria"
+        : "";
+    }
+
+    // Map a staff UID to the exact message sender they may post as.
+    // Must match the sender values in config.js staffAllowlist.
+    function staffSender() {
+      return request.auth == null ? ""
+        : request.auth.uid == "CFLWcAGf5ZZAQYyqqDwtmLFjKdq1" ? "Darling (Creative Production Lead)"
+        : request.auth.uid == "4530GDFz43OetbHL7d1Crpg5Mqq1" ? "David (Dev)"
+        : request.auth.uid == "b3T0T2z31vcfhWrAg14V7bT0TiX2" ? "King (Operations & Research)"
+        : request.auth.uid == "QpSMP4Qovwd1HOJgKZtlbIOPseb2" ? "Maria (Tracker & Coordination Lead)"
+        : "";
+    }
+
+    function isStaff() {
+      return request.auth != null && staffWorkerId() != "";
+    }
+
+    function canRead() {
+      return isCeo() || isStaff();
+    }
+
+    function validRoom(room) {
+      return room in ["chat", "meeting", "ceo", "steve", "trading",
+                      "store", "anoder", "startedfi", "lounge"]
+        || room.matches('worker:[A-Za-z0-9_-]+');
+    }
+
+    // Workers: staff read-only. Only the CEO adds/removes/edits workers.
+    match /workers/{doc} {
+      allow read: if canRead();
+      allow write: if isCeo();
+    }
+
+    // Tasks: staff may move only their own tasks forward one step,
+    // changing nothing but the status field.
+    match /tasks/{doc} {
+      allow read: if canRead();
+      allow create, delete: if isCeo();
+      allow update: if isCeo()
+        || (isStaff()
+            && resource.data.worker == staffWorkerId()
+            && request.resource.data.diff(resource.data)
+                 .affectedKeys().hasOnly(['status'])
+            && ((resource.data.status == "todo"
+                 && request.resource.data.status == "doing")
+                || (resource.data.status == "doing"
+                    && request.resource.data.status == "review")));
+    }
+
+    // Approvals: staff read-only. Only the CEO approves or sends back.
+    match /approvals/{doc} {
+      allow read: if canRead();
+      allow write: if isCeo();
+    }
+
+    // Messages: staff create only, as themselves, chat kind only.
+    // No staff update or delete, so history cannot be rewritten.
+    match /messages/{doc} {
+      allow read: if canRead();
+      allow create: if isCeo()
+        || (isStaff()
+            && request.resource.data.keys().hasOnly(
+                 ['id', 'room', 'sender', 'kind', 'text', 'at_label'])
+            && request.resource.data.keys().hasAll(
+                 ['id', 'room', 'sender', 'kind', 'text', 'at_label'])
+            && request.resource.data.id == doc
+            && request.resource.data.sender == staffSender()
+            && request.resource.data.kind == "chat"
+            && validRoom(request.resource.data.room)
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4000
+            && request.resource.data.at_label is string
+            && request.resource.data.at_label.size() <= 40);
+      allow update, delete: if isCeo();
+    }
+
+    // Meetings: staff read-only. Only the CEO schedules/edits/deletes.
+    match /meetings/{doc} {
+      allow read: if canRead();
+      allow write: if isCeo();
+    }
+
+    // Presence: staff create/update only their own document.
+    match /presence/{doc} {
+      allow read: if canRead();
+      allow create, update: if isCeo()
+        || (isStaff()
+            && doc == staffWorkerId()
+            && request.resource.data.keys().hasOnly(
+                 ['person_id', 'status', 'room'])
+            && request.resource.data.person_id == staffWorkerId()
+            && request.resource.data.status in ["online", "busy", "away"]
+            && request.resource.data.room in ["ceo", "steve", "meeting",
+                 "trading", "store", "anoder", "startedfi", "lounge"]);
+      allow delete: if isCeo();
+    }
 
     // Deny everything else by default (no catch-all allow).
   }

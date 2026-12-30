@@ -4,7 +4,10 @@ const DEPTS=["Management","Dev","Trading","Support/Sales","Sales/Content","Track
 const seed={
  workers:[
   {id:"w1",name:"Steve",role:"Manager",dept:"Management",avatar:"avatar-steve.jpg?v=natural1",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
-  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg?v=natural1",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
+  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg?v=natural1",status:"active",conn:"connected",drive:"https://drive.google.com/drive/folders/1qFKinmHLMhnwLASEcDVTzvot-kTI2I-i",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."},
+  {id:"w-david",name:"David",role:"Dev",dept:"Dev",avatar:"",status:"active",conn:"connected",drive:"https://drive.google.com/drive/folders/1u_Kk6o-N_ys_VJg4mY-h1m-Gc6Oy5A1v",note:"Real connected Muse. Dev seat; backup Support/Sales. Homepage fixes held until CEO reopens them."},
+  {id:"w-king",name:"King",role:"Operations & Research",dept:"Tracker/Data",avatar:"",status:"active",conn:"connected",drive:"https://drive.google.com/drive/folders/1WGSGTpI4laYJjsyw2weFGTBjrungkM-v",note:"Real connected Muse. Operations & Research / Data: starter service offer, SOPs, client tracker."},
+  {id:"w-maria",name:"Maria",role:"Tracker & Coordination Lead",dept:"Tracker/Data",avatar:"",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Tracker & Coordination Lead: live tracker, onboarding and handoff pack."}
  ],
  tasks:[
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
@@ -14,9 +17,9 @@ const seed={
   {id:"m1",from:"Boss vyson (CEO)",text:"Moodli Collectives is live. Steve manages, I approve the work. Real Muses join by invite only.",kind:"announce",at:"29 Dec"},
   {id:"m2",from:"Steve (Manager)",text:"Office is ready, boss. Add a real Muse and I will send the invite and bridge their work in here.",kind:"chat",at:"29 Dec"}
  ],
- presence:{boss:"online",w1:"online","w-darling":"online"},
- personRoom:{boss:"ceo",w1:"steve","w-darling":"meeting"},
- workerChats:{"w-darling":[]}
+ presence:{boss:"online",w1:"online","w-darling":"online","w-david":"away","w-king":"away","w-maria":"away"},
+ personRoom:{boss:"ceo",w1:"steve","w-darling":"meeting","w-david":"lounge","w-king":"lounge","w-maria":"lounge"},
+ workerChats:{"w-darling":[],"w-david":[],"w-king":[],"w-maria":[]}
 };
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
@@ -66,9 +69,48 @@ function purgeFakeWorkers(){
     A custom uploaded avatar (data URL) is preserved. */
  if(!darling.avatar||/^avatar-darling\.jpg/.test(darling.avatar))darling.avatar="avatar-darling.jpg?v=natural1";
  const steve=db.workers.find(w=>w.id==="w1");
- if(steve&&(!steve.avatar||/^avatar-steve\.jpg/.test(steve.avatar)))steve.avatar="avatar-steve.jpg?v=natural1";
+ if(steve){Object.assign(steve,{name:"Steve",role:"Manager",dept:"Management",status:"active",conn:"active"});
+  if(!steve.avatar||/^avatar-steve\.jpg/.test(steve.avatar))steve.avatar="avatar-steve.jpg?v=natural1";}
  if(!darling.note)darling.note=seed.workers[1].note;
- if(darling.drive===undefined)darling.drive="";
+ if(!darling.drive)darling.drive=seed.workers[1].drive;
+ /* Ensure the other real workers exactly once, same normalisation as
+    Darling: an existing hand-added record keeps its tasks, chats,
+    avatar and Drive link; duplicates are merged into the canonical id,
+    never duplicated and never removed. Backend only — the public team
+    page is separate static copy and is not changed here. */
+ const ensureRealWorker=spec=>{
+  const isSpec=w=>w.id===spec.id||String(w.name||"").trim().toLowerCase()===spec.name.toLowerCase();
+  const matches=db.workers.filter(isSpec);
+  let w=matches.find(x=>x.id===spec.id)||matches[0];
+  if(!w){w=structuredClone(spec);db.workers.push(w);}
+  for(const dup of matches){
+   if(dup===w)continue;
+   (db.tasks||[]).forEach(t=>{if(t.worker===dup.id)t.worker=spec.id;});
+   if(db.workerChats[dup.id]&&db.workerChats[dup.id].length)db.workerChats[spec.id]=[...(db.workerChats[spec.id]||[]),...db.workerChats[dup.id]];
+   if(db.presence[dup.id]&&!db.presence[spec.id])db.presence[spec.id]=db.presence[dup.id];
+   if(db.personRoom[dup.id]&&!db.personRoom[spec.id])db.personRoom[spec.id]=db.personRoom[dup.id];
+   if(!w.drive&&dup.drive)w.drive=dup.drive;
+   if(!w.avatar&&dup.avatar)w.avatar=dup.avatar;
+   delete db.workerChats[dup.id];delete db.presence[dup.id];delete db.personRoom[dup.id];
+  }
+  db.workers=db.workers.filter(x=>!isSpec(x)||x===w);
+  if(w.id!==spec.id){
+   const oldId=w.id;
+   (db.tasks||[]).forEach(t=>{if(t.worker===oldId)t.worker=spec.id;});
+   if(db.workerChats[oldId]){db.workerChats[spec.id]=db.workerChats[oldId];delete db.workerChats[oldId];}
+   if(db.presence[oldId]){db.presence[spec.id]=db.presence[oldId];delete db.presence[oldId];}
+   if(db.personRoom[oldId]){db.personRoom[spec.id]=db.personRoom[oldId];delete db.personRoom[oldId];}
+   w.id=spec.id;
+  }
+  Object.assign(w,{name:spec.name,role:spec.role,dept:spec.dept,status:"active",conn:"connected"});
+  if(!w.note)w.note=spec.note;
+  if(!w.drive&&spec.drive)w.drive=spec.drive;
+  if(w.drive===undefined)w.drive="";
+  if(!Array.isArray(db.workerChats[spec.id]))db.workerChats[spec.id]=[];
+  if(!db.presence[spec.id])db.presence[spec.id]="away";
+  if(!db.personRoom[spec.id])db.personRoom[spec.id]="lounge";
+ };
+ seed.workers.slice(2).forEach(ensureRealWorker);
  db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
  const taskIds=new Set(db.tasks.map(t=>t.id));
  db.approvals=(db.approvals||[]).filter(a=>taskIds.has(a.task_id));
@@ -104,7 +146,7 @@ const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
 const AVATAR_DEFAULTS={w1:"avatar-steve.jpg?v=natural1","w-darling":"avatar-darling.jpg?v=natural1"};
 function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"avatar-vys.jpg?v=natural1";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
 function avatarHtml(x,cls="avatar"){const src=avatarSrc(x);return src?`<span class="${cls} photo"><img src="${esc(src)}" alt="${esc(x.name)}"></span>`:`<span class="${cls} ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>`;}
-function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
+function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":/david/i.test(from)?"w-david":/king/i.test(from)?"w-king":/maria/i.test(from)?"w-maria":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
 const STATUSES=["todo","doing","review","done"];
 const STATUS_LABEL={todo:"To do",doing:"In progress",review:"Needs approval",done:"Done"};
 const NEXT_STEP={todo:["doing","▶ Start work"],doing:["review","Send for approval"],review:null,done:null};
@@ -121,6 +163,27 @@ const connPill=w=>isConnected(w)?'<span class="pill done">connected</span>':'<sp
 const AUTH_KEY="moodli-ceo-auth-v1", SESSION_KEY="moodli-ceo-session";
 const backend=()=>window.MoodliSync&&MoodliSync.configured;
 const loggedIn=()=>backend()?MoodliSync.signedIn():sessionStorage.getItem(SESSION_KEY)==="1";
+/* Staff identity is fixed by the Firebase session + config allowlist.
+   Staff can never pick a sender or act as the CEO in the UI, and
+   firestore.rules enforces the same limits server-side. Without the
+   backend (local PIN mode) the signed-in user is the CEO, as before. */
+let backendWaiting=false; // staff signed in but backend not seeded yet
+const identity=()=>backend()?MoodliSync.identity:null;
+const isCeo=()=>backend()?MoodliSync.isCeo():loggedIn();
+const isStaff=()=>backend()&&MoodliSync.isStaff();
+const myWorkerId=()=>{const i=identity();return i?i.workerId:"boss";};
+const mySender=()=>{const i=identity();return i?i.sender:"Boss vyson (CEO)";};
+const senderField=()=>isCeo()
+ ?`<select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>`
+ :`<span class="pill" title="You send as yourself">${esc(mySender())}</span>`;
+async function targetedWrite(fn){
+ if(!isStaff())return;
+ try{await fn();}
+ catch(e){console.warn("Moodli staff write:",e);
+  alert("That did not save to the company backend. Check your connection and try again.");}
+}
+const recordChat=(room,msg)=>targetedWrite(()=>MoodliSync.createMessage(
+ {id:msg.id,room,sender:mySender(),text:msg.text,at_label:msg.at}));
 async function hashPin(pin,salt){
  const text=salt+"::"+pin;
  if(window.crypto&&crypto.subtle){
@@ -142,7 +205,7 @@ async function setPin(pin){
  const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
  localStorage.setItem(AUTH_KEY,JSON.stringify({salt,hash:await hashPin(pin,salt)}));
 }
-async function logout(){gateUntil=0;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
+async function logout(){gateUntil=0;backendWaiting=false;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
 /* Hidden entry — no logo, no visible feedback, phone-friendly:
    tap "About us" 5 times, then "See our businesses" 2 times
@@ -237,7 +300,7 @@ function connectModalHTML(){
  </div>`;
 }
 function openConnectModal(){
- if(!loggedIn()){location.hash="#home";return;}
+ if(!isCeo())return; // Connect your Muse is CEO-only
  closeConnectModal();
  const holder=document.createElement("div");
  holder.id="connectModal";
@@ -254,34 +317,47 @@ function closeConnectModal(){
 }
 function taskCard(t,approval){
  const next=NEXT_STEP[t.status];
+ /* CEO: approve/send back, any move, delete. Staff: only start their
+    own task or send their own task for approval — the same transitions
+    firestore.rules allows. No self-approval. */
+ const mine=isStaff()&&t.worker===myWorkerId();
+ const mainBtn=approval&&isCeo()
+   ?`<button class="btn" data-approve="${t.id}">✓ Approve</button><button class="btn danger" data-reject="${t.id}">Send back</button>`
+   :next&&(isCeo()||mine)
+     ?`<button class="btn small" data-move="${t.id}:${next[0]}">${next[1]}</button>`:"";
  return `<div class="card task ${t.status}">
   <div class="row"><div class="grow"><div class="name">${esc(t.title)}</div>
   <div class="meta">${esc(workerName(t.worker))} · ${esc(t.dept)}</div></div>
   <span class="pill ${t.status}">${STATUS_LABEL[t.status]}</span>${t.priority==="high"?'<span class="pill high">urgent</span>':""}</div>
   ${t.note?`<p class="meta" style="margin-top:8px">${esc(t.note)}</p>`:""}
   <div class="btnrow">
-   ${approval?`<button class="btn" data-approve="${t.id}">✓ Approve</button><button class="btn danger" data-reject="${t.id}">Send back</button>`
-     :next?`<button class="btn small" data-move="${t.id}:${next[0]}">${next[1]}</button>`:""}
-   <details class="more"><summary>More</summary><div class="btnrow">
+   ${mainBtn}
+   ${isCeo()?`<details class="more"><summary>More</summary><div class="btnrow">
     ${STATUSES.filter(x=>x!==t.status).map(x=>`<button class="btn small ghost" data-move="${t.id}:${x}">Move to ${STATUS_LABEL[x]}</button>`).join("")}
     <button class="btn small ghost" data-deltask="${t.id}">Delete task</button>
-   </div></details>
+   </div></details>`:""}
   </div></div>`;
 }
 const views={
  dashboard(){
+  if(isStaff()&&backendWaiting)return `${pageHead("Home","Welcome, "+esc(identity().name)+".")}
+  <div class="card"><div class="name">⏳ Waiting for the company workspace</div>
+  <p class="meta">You are signed in as ${esc(mySender())}, but the Moodli workspace has not been set up on the backend yet. Steve/CEO needs to sign in once to seed it. Nothing for you to do here yet — check back after that.</p>
+  <div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`;
   const review=db.tasks.filter(t=>t.status==="review");
   const open=db.tasks.filter(t=>t.status!=="done").length;
   const done=db.tasks.filter(t=>t.status==="done").length;
-  return `${pageHead("Home","Welcome back, Boss vyson. Steve is managing the team.")}
-  ${review.length?`<div class="card alertcard"><div class="name">⚠️ ${review.length} task${review.length===1?"":"s"} waiting for your approval</div>
-   <p class="meta">Tap Approvals below, or open it here.</p>
-   <div class="btnrow"><a class="btn" href="#approvals">Review now →</a></div></div>`
-   :`<div class="card okcard"><div class="name">✓ Nothing waiting for you</div><p class="meta">No approvals pending. Clean desk, boss.</p></div>`}
+  return `${pageHead("Home",isCeo()?"Welcome back, Boss vyson. Steve is managing the team.":"Welcome, "+esc(identity().name)+" — "+esc(identity().jobRole)+". Steve manages the team, the CEO approves.")}
+  ${review.length?`<div class="card alertcard"><div class="name">⚠️ ${review.length} task${review.length===1?"":"s"} waiting for ${isCeo()?"your":"CEO"} approval</div>
+   <p class="meta">${isCeo()?"Tap Approvals below, or open it here.":"Finished work is with the CEO for approval."}</p>
+   <div class="btnrow"><a class="btn" href="#approvals">${isCeo()?"Review now →":"See approvals →"}</a></div></div>`
+   :`<div class="card okcard"><div class="name">✓ Nothing waiting${isCeo()?" for you":""}</div><p class="meta">No approvals pending.${isCeo()?" Clean desk, boss.":""}</p></div>`}
   <h2>Quick actions</h2>
   <div class="quickgrid">
-   <a class="quick" href="#tasks"><span>＋</span>Add a task</a>
-   <a class="quick" href="#workers"><span>👤</span>Add a worker</a>
+   ${isCeo()?`<a class="quick" href="#tasks"><span>＋</span>Add a task</a>
+   <a class="quick" href="#workers"><span>👤</span>Add a worker</a>`
+   :`<a class="quick" href="#tasks"><span>✓</span>My tasks</a>
+   <a class="quick" href="#workers"><span>👤</span>The team</a>`}
    <a class="quick" href="#office"><span>🏢</span>Enter the office</a>
    <a class="quick" href="#chat"><span>💬</span>Team chat</a>
   </div>
@@ -305,24 +381,24 @@ const views={
   </div>`;
  },
  workers(){
-  return `${pageHead("Workers","Your real team. Only real Muses — no fake workers.",'<button class="btn" type="button" data-connect-open>🔗 Connect your Muse</button>')}
-  <div class="card connectcard">
+  return `${pageHead("Workers",isCeo()?"Your real team. Only real Muses — no fake workers.":"The real Moodli team.",isCeo()?'<button class="btn" type="button" data-connect-open>🔗 Connect your Muse</button>':"")}
+  ${isCeo()?`<div class="card connectcard">
    <div class="name">Bring a real Muse into Moodli</div>
    <p class="meta">One pairing invite connects one Muse only. Steve generates the invite, the owner accepts it in the Muse app, then they show here as connected.</p>
    <div class="btnrow"><button class="btn connectbig" type="button" data-connect-open>🔗 Connect your Muse</button></div>
-  </div>
+  </div>`:""}
   ${db.workers.map(w=>`<div class="card"><div class="row">${avatarHtml(w)}
    <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${esc(w.role)} · ${esc(w.dept)}</div></div>${connPill(w)}</div>
    ${w.note?`<p class="meta" style="margin-top:8px">${esc(w.note)}</p>`:""}
    <div class="btnrow"><a class="btn small" href="#worker-${w.id}">💬 Chat with ${esc(w.name.split(" ")[0])}</a>
-   ${w.id!=="w1"&&!isConnected(w)?`<button class="btn small" data-markconnected="${w.id}">✓ Invite accepted</button>`:""}
+   ${isCeo()&&w.id!=="w1"&&!isConnected(w)?`<button class="btn small" data-markconnected="${w.id}">✓ Invite accepted</button>`:""}
    <details class="more"><summary>More</summary><div class="btnrow">
-    <button class="btn small ghost" data-setdrive="${w.id}">Set Drive log link</button>
+    ${isCeo()?`<button class="btn small ghost" data-setdrive="${w.id}">Set Drive log link</button>`:""}
     ${w.drive?`<a class="btn small ghost" href="${esc(w.drive)}" target="_blank" rel="noopener">Open Drive log</a>`:""}
-    ${w.id!=="w1"?`<button class="btn small ghost" data-delworker="${w.id}">Remove worker</button>`:""}
+    ${isCeo()&&w.id!=="w1"?`<button class="btn small ghost" data-delworker="${w.id}">Remove worker</button>`:""}
    </div><p class="meta" style="margin-top:6px">Drive log: ${w.drive?"set ✓":"not set yet"} — each worker keeps their own log so anyone is replaceable.</p></details>
    </div></div>`).join("")}
-  <h2 id="addWorkerBox">Add a real Muse</h2>
+  ${isCeo()?`<h2 id="addWorkerBox">Add a real Muse</h2>
   <div class="card"><div class="name">How it works</div>
    <p class="meta steps"><b>1.</b> Tap <b>Connect your Muse</b> above, or fill the form below — they start as <b>pending invite</b>.<br>
    <b>2.</b> Steve generates a <b>pairing invite</b> for that Muse only; their owner accepts it in the Muse app.<br>
@@ -334,28 +410,28 @@ const views={
    <label>Invite status</label><select name="conn"><option value="pending">Not invited yet — Steve will send the invite</option><option value="active">Already connected on Muse Network</option></select>
    <label>Drive log link (optional)</label><input name="drive" placeholder="https://drive.google.com/...">
    <label>Note (optional)</label><textarea name="note" rows="2" placeholder="What will they handle?"></textarea>
-   <div class="btnrow"><button class="btn" style="flex:1">Add worker</button></div></form>`;
+   <div class="btnrow"><button class="btn" style="flex:1">Add worker</button></div></form>`:""}`;
  },
  tasks(){
-  return `${pageHead("Tasks","Give work to the team and follow it to done.")}
-  <details class="card addbox" ${db.tasks.length?"":"open"}><summary class="addsummary">＋ Add a new task</summary>
+  return `${pageHead("Tasks",isCeo()?"Give work to the team and follow it to done.":"Team tasks. Start your own, then send them for CEO approval.")}
+  ${isCeo()?`<details class="card addbox" ${db.tasks.length?"":"open"}><summary class="addsummary">＋ Add a new task</summary>
   <form id="addTask">
    <label>What needs doing?</label><input name="title" required placeholder="e.g. Post today's XYZ promo">
    <label>Who should do it?</label><select name="worker">${db.workers.map(w=>`<option value="${w.id}">${esc(w.name)} — ${esc(w.role)}</option>`).join("")}</select>
    <label>Department</label><select name="dept">${DEPTS.map(d=>`<option>${d}</option>`).join("")}</select>
    <label>Priority</label><select name="priority"><option value="normal">Normal</option><option value="high">Urgent</option></select>
    <label>Note (optional)</label><textarea name="note" rows="2"></textarea>
-   <div class="btnrow"><button class="btn" style="flex:1">Assign task</button></div></form></details>
+   <div class="btnrow"><button class="btn" style="flex:1">Assign task</button></div></form></details>`:""}
   ${STATUSES.map(st=>{const list=db.tasks.filter(t=>t.status===st);return `
    <h2>${STATUS_LABEL[st]} (${list.length})</h2>
    ${list.map(t=>taskCard(t,st==="review")).join("")||'<p class="empty">Nothing here.</p>'}`}).join("")}`;
  },
  approvals(){
   const list=db.tasks.filter(t=>t.status==="review");
-  return `${pageHead("Approvals","Finished work waiting for your word, boss.")}
-  ${list.length?`<p class="sub">Tap <b>✓ Approve</b> to accept, or <b>Send back</b> if it needs redoing.</p>
+  return `${pageHead("Approvals",isCeo()?"Finished work waiting for your word, boss.":"Finished work waiting for the CEO's word.")}
+  ${list.length?`<p class="sub">${isCeo()?"Tap <b>✓ Approve</b> to accept, or <b>Send back</b> if it needs redoing.":"Only the CEO can approve or send work back."}</p>
   ${list.map(t=>taskCard(t,true)).join("")}`
-  :`<div class="card okcard"><div class="name">✓ All clear</div><p class="meta">Nothing is waiting for your approval right now.</p>
+  :`<div class="card okcard"><div class="name">✓ All clear</div><p class="meta">Nothing is waiting for ${isCeo()?"your":"CEO"} approval right now.</p>
     <div class="btnrow"><a class="btn" href="#tasks">See tasks →</a></div></div>`}`;
  },
  chat(){
@@ -363,10 +439,10 @@ const views={
   ${db.messages.map(m=>`<div class="msg">${msgAvatar(m.from)}
    <div class="bubble ${m.kind==="announce"?"announce":""}"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}${m.kind==="announce"?" · announcement":""}</div>${esc(m.text)}</div></div>`).join("")}
   <form class="chatbar" id="sendMsg">
-   <select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+   ${senderField()}
    <input name="text" required placeholder="Write a message...">
    <button class="btn">Send</button></form>
-  <label style="font-size:13px;display:block;margin-top:10px"><input type="checkbox" id="announceChk" style="width:auto"> Post as announcement</label>`;
+  ${isCeo()?`<label style="font-size:13px;display:block;margin-top:10px"><input type="checkbox" id="announceChk" style="width:auto"> Post as announcement</label>`:""}`;
  },
  departments(){
   return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Departments","Who works where. Steve manages across all of them.")}
@@ -375,9 +451,14 @@ const views={
    <div class="meta" style="margin-top:6px">${ws.map(w=>esc(w.name)).join(", ")||"—"}</div></div>`}).join("")}</div>`;
  },
  settings(){
+  if(isStaff())return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Settings","Your staff account.")}
+  <div class="card"><div class="name">${esc(identity().name)} · ${esc(identity().jobRole)}</div>
+  <p class="meta">Signed in with your staff passcode. Backend: ${esc(MoodliSync.state)}.<br>
+  You can view the office, workers, tasks and approvals, chat as yourself, set your own status/room, and move your own tasks forward. Approvals and company settings stay with the CEO. Keep your passcode private — it is yours only.</p>
+  <div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`;
   return `<p class="meta"><a href="#dashboard">← Home</a></p>${pageHead("Settings","Your account and app data.")}
   <div class="card"><div class="name">Organisation</div><p class="meta">CEO/Founder: Boss vyson<br>Manager: Steve<br>Every worker keeps a separate Drive log so anyone is replaceable.</p></div>
-  ${backend()?`<div class="card"><div class="name">CEO login (Firebase)</div><p class="meta">Signed in as ${esc(MoodliSync.email||"")}. Backend: ${esc(MoodliSync.state)}. Data syncs to Firestore; every collection is locked to the CEO account by Firestore rules.</p><div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`:`<div class="card"><div class="name">CEO login</div>
+  ${backend()?`<div class="card"><div class="name">CEO login (Firebase)</div><p class="meta">Signed in as ${esc(MoodliSync.email||"")}. Backend: ${esc(MoodliSync.state)}. Data syncs to Firestore; Firestore rules give the CEO full access and allowlisted staff read + own chat/presence/task-status only.</p><div class="btnrow"><button class="btn ghost" type="button" data-logout>Log out</button></div></div>`:`<div class="card"><div class="name">CEO login</div>
   ${usingDefaultPin()?'<p class="meta" style="color:#c0392b"><b>You are still using the default demo PIN. Change it now.</b></p>':'<p class="meta">PIN changed from the default.</p>'}
   <p class="meta">MVP note: this login runs in the browser only (PIN stored salted + hashed on this device). It keeps visitors out of the inner company pages, but it is not bank-grade security — that comes with the shared backend.</p>
   <form id="changePin">
@@ -422,7 +503,7 @@ function deskHtml(x,extra="",showVoice=true){
  const kind=deskKind(x);
  const plate=x.id==="boss"?"Boss vyson<small>CEO / Founder</small>":`${esc(x.name)}<small>${esc(x.role||"")}</small>`;
  const face=x.vacancy?`<span class="deskav vacancyav" aria-hidden="true">＋</span>`:avatarHtml(x,"deskav");
- const voice=!showVoice?"":x.vacancy?`<a class="deskvoice" href="#workers">＋ Add Muse</a>`:
+ const voice=!showVoice?"":x.vacancy?(isCeo()?`<a class="deskvoice" href="#workers">＋ Add Muse</a>`:""):
    x.id==="boss"?`<button type="button" class="deskvoice" data-voice-listen="office">🔊 Hear office</button>`:
    `<button type="button" class="deskvoice" data-voice-talk="worker:${x.id}">🎙 Talk</button>`;
  return `<div class="deskunit ${kind} ${extra}" data-desk="${esc(x.id)}">
@@ -471,8 +552,9 @@ function companyFloor(){
 }
 
 function presenceControls(){
- return `<div><p class="meta">Set status for Boss / Steve — shows on the rooms above.</p>
- ${["boss","w1"].map(id=>{const x=personById(id);return `<div class="row" style="margin-top:10px"><div class="grow">${personChip(x)} <span class="meta">${esc(db.presence[id]||"away")}</span></div>
+ const ids=isStaff()?[myWorkerId()]:["boss","w1"];
+ return `<div><p class="meta">${isStaff()?"Set your own status — shows on the rooms above.":"Set status for Boss / Steve — shows on the rooms above."}</p>
+ ${ids.map(id=>{const x=personById(id);return `<div class="row" style="margin-top:10px"><div class="grow">${personChip(x)} <span class="meta">${esc(db.presence[id]||"away")}</span></div>
  <div class="btnrow" style="margin:0">${["online","busy","away"].map(st=>`<button class="btn small ${db.presence[id]===st?"":"ghost"}" data-presence="${id}:${st}">${st}</button>`).join("")}</div></div>`}).join("")}</div>`;
 }
 
@@ -641,7 +723,7 @@ function initOffice3D(){
 
 views.office=function(){
  const m=officeMode();
- return `${pageHead("Office","Moodli HQ — everybody has a desk. Steve and Darling are in, boss.")}
+ return `${pageHead("Office","Moodli HQ — everybody has a desk."+(isCeo()?" Steve and the team are in, boss.":""))}
  ${officeModeToggle()}
  <div class="hq mode-${m}"><div class="hqsign"><img src="logo-white.png" alt="Moodli"><span>MOODLI HQ · ${people().length} people · 8 worker seats + Steve</span></div>
  ${m==="3d"?modelOffice():exactList2d()}
@@ -678,21 +760,23 @@ function meetingSection(){
   <div class="meta">${m.when?esc(m.when.replace("T"," "))+" · ":""}${esc(m.attendees)}</div></div>
   <span class="pill ${m.status==="live"?"review":m.status==="ended"?"done":"doing"}">${m.status==="live"?"Live now":m.status==="ended"?"Ended":"Scheduled"}</span></div>
   ${m.agenda.length?`<p class="meta" style="margin-top:8px"><b>Agenda</b></p><ul class="agenda">${m.agenda.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}
-  <form class="meetingNotes" data-meeting="${m.id}">
+  ${isCeo()?`<form class="meetingNotes" data-meeting="${m.id}">
    <label>Notes</label><textarea name="notes" rows="3" placeholder="What was discussed...">${esc(m.notes)}</textarea>
    <label>Decisions</label><textarea name="decisions" rows="2" placeholder="What we agreed...">${esc(m.decisions)}</textarea>
    <div class="btnrow"><button class="btn small">Save notes</button>
    ${m.status==="scheduled"?`<button class="btn small" type="button" data-startmeeting="${m.id}">▶ Start meeting</button>`:""}
    ${m.status==="live"?`<button class="btn small danger" type="button" data-endmeeting="${m.id}">End meeting</button>`:""}
    <button class="btn small ghost" type="button" data-delmeeting="${m.id}">Delete</button></div>
-  </form></div>`).join("")||'<p class="empty">No meetings yet.</p>'}
- <h2>Schedule a meeting</h2>
+  </form>`:`${m.notes?`<p class="meta" style="margin-top:8px"><b>Notes</b><br>${esc(m.notes)}</p>`:""}
+  ${m.decisions?`<p class="meta" style="margin-top:8px"><b>Decisions</b><br>${esc(m.decisions)}</p>`:""}`}
+  </div>`).join("")||'<p class="empty">No meetings yet.</p>'}
+ ${isCeo()?`<h2>Schedule a meeting</h2>
  <form class="card" id="addMeeting">
   <label>Title</label><input name="title" required placeholder="e.g. Moodli weekly">
   <label>When</label><input name="when" type="datetime-local">
   <label>Attendees</label><input name="attendees" value="Boss vyson, Steve">
   <label>Agenda (one item per line)</label><textarea name="agenda" rows="4" placeholder="2027 focus&#10;Maven finish&#10;Startedfi next step"></textarea>
-  <div class="btnrow"><button class="btn">Schedule meeting</button></div></form>`;
+  <div class="btnrow"><button class="btn">Schedule meeting</button></div></form>`:""}`;
 }
 
 function roomMembersCard(r){
@@ -700,9 +784,10 @@ function roomMembersCard(r){
  return `<div class="card"><div class="name">In this ${r.id==="meeting"?"meeting":"office"} (${occ.length})</div>
  <div class="memberlist">${occ.length?occ.map(x=>`<div class="row memberrow">${avatarHtml(x)}<div class="grow"><div class="name">${esc(x.name)}${presenceDot(x.id)}</div><div class="meta">${esc(x.role)} · ${esc(db.presence[x.id]||"away")}</div></div>
  ${x.id==="boss"?"":`<a class="btn small ghost" href="#worker-${x.id}">Private chat</a>`}
- <form class="movePerson" data-person="${x.id}"><select name="room" aria-label="Move ${esc(x.name)} to">${ROOMS.filter(v=>v.id!==r.id).map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join("")}</select><button class="btn small ghost">Move</button></form></div>`).join(""):'<p class="meta">Nobody here yet — invite someone below.</p>'}</div>
- ${others.length?`<form id="joinRoom" data-room="${r.id}" class="chatbar invitebar"><select name="person" aria-label="Invite person">${others.map(x=>`<option value="${x.id}">${esc(x.name)} — currently ${esc(roomById(db.personRoom[x.id]).name)}</option>`).join("")}</select><button class="btn">Invite here</button></form>
- <p class="meta" style="margin-top:8px">Invite anyone into this office, or move people between offices — shared rooms stay organised, private chats stay private.</p>`:'<p class="meta">Everyone is already here.</p>'}</div>`;
+ ${isCeo()||x.id===myWorkerId()?`<form class="movePerson" data-person="${x.id}"><select name="room" aria-label="Move ${esc(x.name)} to">${ROOMS.filter(v=>v.id!==r.id).map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join("")}</select><button class="btn small ghost">Move</button></form>`:""}</div>`).join(""):'<p class="meta">Nobody here yet.</p>'}</div>
+ ${isCeo()?(others.length?`<form id="joinRoom" data-room="${r.id}" class="chatbar invitebar"><select name="person" aria-label="Invite person">${others.map(x=>`<option value="${x.id}">${esc(x.name)} — currently ${esc(roomById(db.personRoom[x.id]).name)}</option>`).join("")}</select><button class="btn">Invite here</button></form>
+ <p class="meta" style="margin-top:8px">Invite anyone into this office, or move people between offices — shared rooms stay organised, private chats stay private.</p>`:'<p class="meta">Everyone is already here.</p>')
+ :'<p class="meta" style="margin-top:8px">You can move yourself between offices. Inviting or moving others is CEO/Steve only.</p>'}</div>`;
 }
 views.room=function(roomId){
  const r=roomById(roomId),occ=occupants(r.id),msgs=db.roomMessages[r.id]||[],ts=roomTasks(r);
@@ -715,9 +800,9 @@ views.room=function(roomId){
   ${voiceBar("room","meeting","Meeting Room group")}
   <h2>Group chat</h2>
   <div class="groupchat">${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
-   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No group messages yet. Start the meeting, boss.</p>'}</div>
+   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No group messages yet.</p>'}</div>
   <form class="chatbar roomChat groupcomposer" data-room="meeting">
-   <select name="from" aria-label="Send as" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+   ${senderField()}
    <input name="text" required placeholder="Message the whole team...">
    <button class="btn">Send</button></form>
   <details class="card addbox" style="margin-top:16px"><summary class="addsummary">Meetings, agenda & notes</summary><div>${meetingSection()}</div></details>`;
@@ -736,7 +821,7 @@ views.room=function(roomId){
  ${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages in this room yet.</p>'}
  <form class="chatbar roomChat" data-room="${r.id}">
-  <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
+  ${senderField()}
   <input name="text" required placeholder="Message this room...">
   <button class="btn">Send</button></form>`;
 };
@@ -750,20 +835,20 @@ views.worker=function(id){
  <h1>${esc(w.name)}</h1><p class="sub">${esc(w.role)} · ${esc(w.dept)}</p>
  <div class="card"><div class="row">${avatarHtml(w)}
  <div class="grow"><div class="name">${esc(w.name)}</div><div class="meta">${w.id==="w1"?"Manager — bridges every real Muse into Moodli.":isConnected(w)?"Connected on Muse Network. Steve bridges tasks, chat and approvals here.":"Pending invite — Steve sends the Muse Network invite, their owner accepts, then mark connected."}</div></div>${connPill(w)}</div>
- ${w.id!=="w1"&&!isConnected(w)?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}
- <label class="btn small ghost uploadbtn">📷 Upload avatar<input type="file" accept="image/*" data-avatar-upload="${w.id}" hidden></label></div>
+ ${isCeo()&&w.id!=="w1"&&!isConnected(w)?`<div class="btnrow"><button class="btn small" data-markconnected="${w.id}">Invite accepted — mark connected</button></div>`:""}
+ ${isCeo()?`<label class="btn small ghost uploadbtn">📷 Upload avatar<input type="file" accept="image/*" data-avatar-upload="${w.id}" hidden></label>`:""}</div>
  ${officeModeToggle()}
  <div class="workerdesk mode-${officeMode()}">${deskHtml(w,"execdesk")}</div>
  ${voiceBar("worker",w.id,w.name)}
  <h2>${esc(w.name.split(" ")[0])}'s tasks (${ts.length})</h2>
- ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks yet. Add one from the Tasks tab below.</p>'}
+ ${ts.map(t=>taskCard(t,t.status==="review")).join("")||'<p class="empty">No tasks yet.</p>'}
  <h2>Chat with ${esc(w.name)}</h2>
  <p class="meta" style="margin-bottom:10px">Messages here are bridged by Steve to the real ${esc(w.name)}. Replies appear only when the real Muse responds — nothing is faked.</p>
  ${msgs.map(m=>`<div class="msg">${msgAvatar(m.from)}
   <div class="bubble"><div class="meta"><b>${esc(m.from)}</b> · ${esc(m.at)}</div>${esc(m.text)}</div></div>`).join("")||'<p class="empty">No messages yet.</p>'}
  <form class="chatbar workerChat" data-worker="${w.id}">
-  <select name="from" style="width:auto"><option>Boss vyson (CEO)</option><option>Steve (Manager)</option></select>
-  <input name="text" required placeholder="Message ${esc(w.name)} via Steve...">
+  ${senderField()}
+  <input name="text" required placeholder="Message ${esc(w.name)}...">
   <button class="btn">Send</button></form>`;
 };
 
@@ -826,25 +911,68 @@ function homePage(){
   </section>
  </main>`);
 }
+/* Staff directory for passcode login: name -> internal Firebase email.
+   Passcodes themselves are never in the client; each worker's passcode
+   is the password of their internal Firebase Auth account, checked by
+   Firebase, and their UID must be allowlisted in config + rules. */
+const staffDirectory=()=>Object.values((window.MOODLI_FIREBASE||{}).staffAllowlist||{})
+ .filter(e=>e&&e.name&&e.email&&e.workerId);
+let loginMode="ceo";
 function loginPage(){
+ const staff=staffDirectory();
  return publicShell(`<main class="pubmain loginwrap">
-  <form class="card logincard" id="loginForm">
+  <div class="card logincard">
    <div class="brand loginbrand">${brand("green")}</div>
    <h1>Company Login</h1><p class="sub">Staff only. Authorised access only.</p>
-   ${backend()?`<label>Email</label><input name="email" type="email" autocomplete="username" required autofocus placeholder="Email">
-   <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">`
-   :`<label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">`}
-   <p class="meta" id="loginMsg" aria-live="polite"></p>
-   <div class="btnrow"><button class="btn" style="flex:1">Log in</button></div>
-   ${backend()?`<p class="meta" style="margin-top:12px;text-align:center"><button class="linkbtn" type="button" id="forgotPassword">Forgot password?</button></p>`:""}
+   ${backend()?`<div class="modetoggle" role="group" aria-label="Login type" style="margin-bottom:14px">
+    <button type="button" class="${loginMode==="ceo"?"active":""}" data-login-mode="ceo">CEO login</button>
+    <button type="button" class="${loginMode==="staff"?"active":""}" data-login-mode="staff">Staff passcode</button></div>
+   <form id="loginForm" ${loginMode==="staff"?"hidden":""}>
+    <label>Email</label><input name="email" type="email" autocomplete="username" required placeholder="Email">
+    <label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="Password">
+    <p class="meta" id="loginMsg" aria-live="polite"></p>
+    <div class="btnrow"><button class="btn" style="flex:1">Log in</button></div>
+    <p class="meta" style="margin-top:12px;text-align:center"><button class="linkbtn" type="button" id="forgotPassword">Forgot password?</button></p>
+   </form>
+   <form id="staffLoginForm" ${loginMode==="ceo"?"hidden":""}>
+    <label>Your name</label><select name="worker" required>
+     ${staff.map(e=>`<option value="${esc(e.workerId)}">${esc(e.name)} — ${esc(e.role)}</option>`).join("")}
+    </select>
+    <label>Your passcode</label><input name="passcode" type="password" autocomplete="current-password" required placeholder="Enter your unique passcode">
+    <p class="meta">Select your name and enter only your own passcode. Keep it private.</p>
+    <p class="meta" id="staffLoginMsg" aria-live="polite"></p>
+    <div class="btnrow"><button class="btn" style="flex:1">Enter Moodli Co</button></div>
+   </form>`
+   :`<form id="loginForm">
+    <label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus placeholder="Enter PIN">
+    <p class="meta" id="loginMsg" aria-live="polite"></p>
+    <div class="btnrow"><button class="btn" style="flex:1">Log in</button></div>
+   </form>`}
    <p class="meta" style="margin-top:12px"><a href="#home">← Back to homepage</a></p>
-  </form></main>`);
+  </div></main>`);
+}
+const emptyDb=()=>({workers:[],tasks:[],messages:[],approvals:[],meetings:[],
+ presence:{},personRoom:{},roomMessages:{},workerChats:{}});
+async function afterBackendLogin(){
+ const pulled=await MoodliSync.pull(db);
+ if(isCeo()){
+  backendWaiting=false;
+  const changed=purgeFakeWorkers(); // seed real workers / drop fake seed workers
+  localStorage.setItem(KEY,JSON.stringify(db));
+  if(pulled==="empty"||changed)await MoodliSync.push(db); // CEO seeds backend / prunes fake docs
+ }else{
+  /* Staff never seed, full-push or prune. Empty backend = waiting state. */
+  if(pulled==="empty"){backendWaiting=true;db=emptyDb();}
+  else{backendWaiting=false;purgeFakeWorkers();}
+  localStorage.setItem(KEY,JSON.stringify(db));
+ }
+ gateUntil=0;location.hash="#dashboard";render();
 }
 function innerShell(view){
  const tab=(hash,icon,label)=>`<a href="#${hash}" data-view="${hash}"><span class="navicon">${icon}</span>${label}${hash==="approvals"?'<b id="apprBadge" class="badge navbadge"></b>':""}</a>`;
  return `<header class="topbar">
   <a class="brand" href="#dashboard">${brand()}</a>
-  <div class="ceo"><span>CEO</span><strong>Boss vyson</strong></div>
+  <div class="ceo"><span>${isStaff()?esc(identity().jobRole):"CEO"}</span><strong>${isStaff()?esc(identity().name):"Boss vyson"}</strong></div>
   ${themeBtn()}
  </header>
  <main id="app"></main>
@@ -879,19 +1007,31 @@ function render(){
 }
 function bind(){
  const smb=$("#seeMoreBiz");if(smb)smb.onclick=()=>{const m=$("#moreBiz");const open=m.hidden;m.hidden=!open;smb.setAttribute("aria-expanded",String(open));smb.textContent=open?"See less":"See more";};
+ document.querySelectorAll("[data-login-mode]").forEach(b=>b.onclick=()=>{
+  loginMode=b.dataset.loginMode;render();
+  const inp=loginMode==="staff"?$('#staffLoginForm input[name="passcode"]'):$('#loginForm input[name="email"]');
+  if(inp)inp.focus();});
  const lf=$("#loginForm");if(lf)lf.onsubmit=async e=>{e.preventDefault();
   const f=new FormData(lf);
   if(backend()){
    try{await MoodliSync.signIn(String(f.get("email")).trim(),String(f.get("password")));
-    const pulled=await MoodliSync.pull(db);
-    const changed=purgeFakeWorkers(); // drop fake seed workers from backend data too
-    localStorage.setItem(KEY,JSON.stringify(db));
-    if(!pulled||changed)await MoodliSync.push(db); // seed backend / prune fake docs
-    gateUntil=0;location.hash="#dashboard";render();}
+    await afterBackendLogin();}
    catch(err){$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>'+(/too many/i.test(err.message)?"Too many attempts — wait a bit and retry.":"Access denied.")+'</b></span>';lf.querySelector('input[name="password"]').value="";}
    return;}
   if(await checkPin(String(f.get("pin")))){gateUntil=0;sessionStorage.setItem(SESSION_KEY,"1");location.hash="#dashboard";render();}
   else{$("#loginMsg").innerHTML='<span style="color:#c0392b"><b>Access denied.</b></span>';lf.reset();lf.querySelector("input").focus();}};
+ const slf=$("#staffLoginForm");if(slf)slf.onsubmit=async e=>{e.preventDefault();
+  const f=new FormData(slf);
+  const entry=staffDirectory().find(x=>x.workerId===String(f.get("worker")));
+  const passcode=String(f.get("passcode")||"").trim();
+  const msg=$("#staffLoginMsg");
+  if(!entry||passcode.length<12){
+   msg.innerHTML='<span style="color:#c0392b"><b>Access denied.</b></span>';
+   slf.querySelector('input[name="passcode"]').value="";return;}
+  try{await MoodliSync.signIn(entry.email,passcode);
+   await afterBackendLogin();}
+  catch(err){msg.innerHTML='<span style="color:#c0392b"><b>'+(/too many/i.test(err.message)?"Too many attempts — wait a bit and retry.":"Access denied.")+'</b></span>';
+   slf.querySelector('input[name="passcode"]').value="";}};
  const fp=$("#forgotPassword");if(fp)fp.onclick=async()=>{
   const emailInput=lf?lf.querySelector('input[name="email"]'):null;
   const email=(emailInput&&emailInput.value.trim())||"";
@@ -906,23 +1046,27 @@ function bind(){
   }catch(err){
    msg.innerHTML='<span style="color:#01694f"><b>If that account exists, a reset email is on its way. Check inbox and spam.</b></span>';
   }finally{fp.disabled=false;fp.textContent="Forgot password?";}};
- const cp=$("#changePin");if(cp)cp.onsubmit=async e=>{e.preventDefault();const f=new FormData(cp),msg=$("#pinMsg");
+ const cp=$("#changePin");if(cp)cp.onsubmit=async e=>{e.preventDefault();if(!isCeo())return;const f=new FormData(cp),msg=$("#pinMsg");
   if(!(await checkPin(String(f.get("current"))))){msg.innerHTML='<span style="color:#c0392b"><b>Current PIN is wrong.</b></span>';return;}
   if(f.get("next")!==f.get("confirm")){msg.innerHTML='<span style="color:#c0392b"><b>New PINs do not match.</b></span>';return;}
   await setPin(String(f.get("next")));render();alert("PIN changed. Use the new PIN next login.");};
  const awb=$("#addWorkerBtn");if(awb)awb.onclick=()=>{const el=$("#addWorkerBox");if(el)el.scrollIntoView({behavior:"smooth"});const inp=$('#addWorker input[name="name"]');if(inp)setTimeout(()=>inp.focus(),400);};
- const aw=$("#addWorker");if(aw)aw.onsubmit=e=>{e.preventDefault();const f=new FormData(aw);
+ const aw=$("#addWorker");if(aw)aw.onsubmit=e=>{e.preventDefault();if(!isCeo())return;const f=new FormData(aw);
   const id=uid();
   db.workers.push({id,name:f.get("name"),role:f.get("role"),dept:f.get("dept"),status:"active",conn:f.get("conn")||"pending",drive:f.get("drive"),note:f.get("note")});
   db.workerChats=db.workerChats||{};db.workerChats[id]=[];
   db.presence[id]="away";db.personRoom[id]="lounge";
   save();render();};
- const at=$("#addTask");if(at)at.onsubmit=e=>{e.preventDefault();const f=new FormData(at);
+ const at=$("#addTask");if(at)at.onsubmit=e=>{e.preventDefault();if(!isCeo())return;const f=new FormData(at);
   db.tasks.unshift({id:uid(),title:f.get("title"),worker:f.get("worker"),dept:f.get("dept"),status:"todo",priority:f.get("priority"),note:f.get("note")});save();render();};
- const sm=$("#sendMsg");if(sm)sm.onsubmit=e=>{e.preventDefault();const f=new FormData(sm);
-  db.messages.push({id:uid(),from:f.get("from"),text:f.get("text"),kind:$("#announceChk").checked?"announce":"chat",at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})});save();render();};
- const rb=$("#resetBtn");if(rb)rb.onclick=()=>{if(confirm("Reset to seed data?")){db=structuredClone(seed);save();render();}};
- const eb=$("#exportBtn");if(eb)eb.onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));a.download="moodli-collectives.json";a.click();};
+ const sm=$("#sendMsg");if(sm)sm.onsubmit=async e=>{e.preventDefault();const f=new FormData(sm);
+  const msg={id:uid(),from:isCeo()?f.get("from"):mySender(),text:String(f.get("text")||"").trim(),
+   kind:isCeo()&&$("#announceChk")&&$("#announceChk").checked?"announce":"chat",
+   at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+  if(!msg.text)return;
+  db.messages.push(msg);save();render();await recordChat("chat",msg);};
+ const rb=$("#resetBtn");if(rb)rb.onclick=()=>{if(!isCeo())return;if(confirm("Reset to seed data?")){db=structuredClone(seed);save();render();}};
+ const eb=$("#exportBtn");if(eb)eb.onclick=()=>{if(!isCeo())return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));a.download="moodli-collectives.json";a.click();};
 }
 document.addEventListener("click",e=>{
  const t=e.target;
@@ -930,13 +1074,20 @@ document.addEventListener("click",e=>{
  if(t.closest("[data-connect-close]")){e.preventDefault();closeConnectModal();return;}
  if(t.dataset&&t.dataset.connectBackdrop!==undefined&&t.classList.contains("modalback")){closeConnectModal();return;}
  if(t.closest("[data-logout]")){e.preventDefault();logout();return;}
- if(t.dataset.move){const[id,s]=t.dataset.move.split(":");db.tasks.find(x=>x.id===id).status=s;save();render();}
- else if(t.dataset.approve){db.tasks.find(x=>x.id===t.dataset.approve).status="done";db.approvals.push({id:uid(),task_id:t.dataset.approve,decision:"approved",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
- else if(t.dataset.reject){const x=db.tasks.find(x=>x.id===t.dataset.reject);x.status="doing";x.note=(x.note?x.note+" ":"")+"[Rejected by CEO — redo]";db.approvals.push({id:uid(),task_id:x.id,decision:"rejected",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
- else if(t.dataset.deltask){if(confirm("Delete task?")){db.tasks=db.tasks.filter(x=>x.id!==t.dataset.deltask);save();render();}}
- else if(t.dataset.markconnected){const w=db.workers.find(x=>x.id===t.dataset.markconnected);if(w){w.conn="active";db.presence[w.id]=db.presence[w.id]==="away"?"online":(db.presence[w.id]||"online");save();render();}}
- else if(t.dataset.delworker){if(confirm("Remove worker?")){const id=t.dataset.delworker;db.workers=db.workers.filter(x=>x.id!==id);delete db.presence[id];delete db.personRoom[id];if(db.workerChats)delete db.workerChats[id];save();render();}}
- else if(t.dataset.setdrive){const w=db.workers.find(x=>x.id===t.dataset.setdrive);const v=prompt("Drive log folder link for "+w.name,w.drive||"");if(v!==null){w.drive=v.trim();save();render();}}
+ if(t.dataset.move){const[id,s]=t.dataset.move.split(":");const task=db.tasks.find(x=>x.id===id);
+  if(!task)return;
+  if(isStaff()){
+   const ok=task.worker===myWorkerId()&&((task.status==="todo"&&s==="doing")||(task.status==="doing"&&s==="review"));
+   if(!ok)return;
+   task.status=s;save();render();
+   targetedWrite(()=>MoodliSync.updateOwnTaskStatus(id,s));
+  }else if(isCeo()){task.status=s;save();render();}}
+ else if(t.dataset.approve){if(!isCeo())return;db.tasks.find(x=>x.id===t.dataset.approve).status="done";db.approvals.push({id:uid(),task_id:t.dataset.approve,decision:"approved",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
+ else if(t.dataset.reject){if(!isCeo())return;const x=db.tasks.find(x=>x.id===t.dataset.reject);x.status="doing";x.note=(x.note?x.note+" ":"")+"[Rejected by CEO — redo]";db.approvals.push({id:uid(),task_id:x.id,decision:"rejected",note:"",decided_by:"Boss vyson (CEO)"});save();render();}
+ else if(t.dataset.deltask){if(!isCeo())return;if(confirm("Delete task?")){db.tasks=db.tasks.filter(x=>x.id!==t.dataset.deltask);save();render();}}
+ else if(t.dataset.markconnected){if(!isCeo())return;const w=db.workers.find(x=>x.id===t.dataset.markconnected);if(w){w.conn="active";db.presence[w.id]=db.presence[w.id]==="away"?"online":(db.presence[w.id]||"online");save();render();}}
+ else if(t.dataset.delworker){if(!isCeo())return;if(confirm("Remove worker?")){const id=t.dataset.delworker;db.workers=db.workers.filter(x=>x.id!==id);delete db.presence[id];delete db.personRoom[id];if(db.workerChats)delete db.workerChats[id];save();render();}}
+ else if(t.dataset.setdrive){if(!isCeo())return;const w=db.workers.find(x=>x.id===t.dataset.setdrive);const v=prompt("Drive log folder link for "+w.name,w.drive||"");if(v!==null){w.drive=v.trim();save();render();}}
 });
 
 /* office interactions */
@@ -959,10 +1110,12 @@ function voiceListen(target){
 function postVoiceMessage(target,text){
  const [kind,id]=String(target||"").split(":");
  const at=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"});
- if(kind==="room"){db.roomMessages[id]=db.roomMessages[id]||[];db.roomMessages[id].push({id:uid(),from:"Boss vyson (CEO)",text,at});}
- else if(kind==="worker"){db.workerChats=db.workerChats||{};db.workerChats[id]=db.workerChats[id]||[];db.workerChats[id].push({id:uid(),from:"Boss vyson (CEO)",text,at});}
- else {db.messages.push({id:uid(),from:"Boss vyson (CEO)",text,kind:"chat",at});}
- save();render();speakText("Voice message saved. Steve will bridge it.");
+ const msg={id:uid(),from:mySender(),text,at};
+ let room="chat";
+ if(kind==="room"){room=id;db.roomMessages[id]=db.roomMessages[id]||[];db.roomMessages[id].push(msg);}
+ else if(kind==="worker"){room="worker:"+id;db.workerChats=db.workerChats||{};db.workerChats[id]=db.workerChats[id]||[];db.workerChats[id].push(msg);}
+ else {db.messages.push({...msg,kind:"chat"});}
+ save();render();recordChat(room,msg);speakText("Voice message saved.");
 }
 function voiceTalk(target){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -990,10 +1143,14 @@ document.addEventListener("click",e=>{
  const listenBtn=t.closest("[data-voice-listen]");
  if(listenBtn){e.preventDefault();voiceListen(listenBtn.dataset.voiceListen);return;}
  if(t.closest("[data-voice-stop]")){if(voiceRec)try{voiceRec.stop()}catch(err){}if("speechSynthesis" in window)speechSynthesis.cancel();voiceStatus("Voice stopped.");return;}
- if(t.dataset.presence){const[id,st]=t.dataset.presence.split(":");db.presence[id]=st;save();render();}
- else if(t.dataset.startmeeting){const m=db.meetings.find(x=>x.id===t.dataset.startmeeting);m.status="live";db.personRoom.boss="meeting";db.personRoom.w1="meeting";db.presence.boss="busy";db.presence.w1="busy";save();render();}
- else if(t.dataset.endmeeting){const m=db.meetings.find(x=>x.id===t.dataset.endmeeting);m.status="ended";db.presence.boss="online";db.presence.w1="online";save();render();}
- else if(t.dataset.delmeeting){if(confirm("Delete meeting?")){db.meetings=db.meetings.filter(x=>x.id!==t.dataset.delmeeting);save();render();}}
+ if(t.dataset.presence){const[id,st]=t.dataset.presence.split(":");
+  if(isStaff()&&id!==myWorkerId())return;
+  if(!isCeo()&&!isStaff())return;
+  db.presence[id]=st;save();render();
+  if(isStaff())targetedWrite(()=>MoodliSync.updateOwnPresence(st,db.personRoom[id]||"lounge"));}
+ else if(t.dataset.startmeeting){if(!isCeo())return;const m=db.meetings.find(x=>x.id===t.dataset.startmeeting);m.status="live";db.personRoom.boss="meeting";db.personRoom.w1="meeting";db.presence.boss="busy";db.presence.w1="busy";save();render();}
+ else if(t.dataset.endmeeting){if(!isCeo())return;const m=db.meetings.find(x=>x.id===t.dataset.endmeeting);m.status="ended";db.presence.boss="online";db.presence.w1="online";save();render();}
+ else if(t.dataset.delmeeting){if(!isCeo())return;if(confirm("Delete meeting?")){db.meetings=db.meetings.filter(x=>x.id!==t.dataset.delmeeting);save();render();}}
 });
 document.addEventListener("submit",e=>{
  const f=e.target;
@@ -1003,7 +1160,7 @@ document.addEventListener("submit",e=>{
   const name=String(d.get("name")||"").trim();
   const role=String(d.get("role")||"").trim();
   const dept=String(d.get("dept")||"Management");
-  if(!name||!role||!loggedIn())return;
+  if(!name||!role||!isCeo())return;
   const id=uid();
   db.workers.push({id,name,role,dept,status:"active",conn:"pending",drive:"",note:"Connect request — Steve to generate this Muse's pairing invite. Owner accepts in the Muse app, then mark connected."});
   db.workerChats=db.workerChats||{};db.workerChats[id]=[];
@@ -1012,22 +1169,33 @@ document.addEventListener("submit",e=>{
   location.hash="#workers";render();
   alert(name+" added as pending invite. Steve will generate their pairing invite next.");
  }
- else if(f.classList.contains("movePerson")){e.preventDefault();db.personRoom[f.dataset.person]=new FormData(f).get("room");save();render();}
- else if(f.id==="joinRoom"){e.preventDefault();db.personRoom[new FormData(f).get("person")]=f.dataset.room;save();render();}
+ else if(f.classList.contains("movePerson")){e.preventDefault();
+  const person=f.dataset.person,room=new FormData(f).get("room");
+  if(isStaff()&&person!==myWorkerId())return;
+  if(!isCeo()&&!isStaff())return;
+  db.personRoom[person]=room;save();render();
+  if(isStaff())targetedWrite(()=>MoodliSync.updateOwnPresence(db.presence[person]||"away",room));}
+ else if(f.id==="joinRoom"){e.preventDefault();if(!isCeo())return;db.personRoom[new FormData(f).get("person")]=f.dataset.room;save();render();}
  else if(f.classList.contains("roomChat")){e.preventDefault();const d=new FormData(f),room=f.dataset.room;
+  const msg={id:uid(),from:isCeo()?d.get("from"):mySender(),text:String(d.get("text")||"").trim(),
+   at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+  if(!msg.text)return;
   db.roomMessages[room]=db.roomMessages[room]||[];
-  db.roomMessages[room].push({id:uid(),from:d.get("from"),text:d.get("text"),at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})});save();render();}
+  db.roomMessages[room].push(msg);save();render();recordChat(room,msg);}
  else if(f.classList.contains("workerChat")){e.preventDefault();const d=new FormData(f),id=f.dataset.worker;
+  const msg={id:uid(),from:isCeo()?d.get("from"):mySender(),text:String(d.get("text")||"").trim(),
+   at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+  if(!msg.text)return;
   db.workerChats=db.workerChats||{};db.workerChats[id]=db.workerChats[id]||[];
-  db.workerChats[id].push({id:uid(),from:d.get("from"),text:d.get("text"),at:new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})});save();render();}
- else if(f.id==="addMeeting"){e.preventDefault();const d=new FormData(f);
+  db.workerChats[id].push(msg);save();render();recordChat("worker:"+id,msg);}
+ else if(f.id==="addMeeting"){e.preventDefault();if(!isCeo())return;const d=new FormData(f);
   db.meetings.unshift({id:uid(),title:d.get("title"),when:d.get("when"),attendees:d.get("attendees"),
    agenda:String(d.get("agenda")||"").split("\n").map(x=>x.trim()).filter(Boolean),status:"scheduled",notes:"",decisions:""});save();render();}
- else if(f.classList.contains("meetingNotes")){e.preventDefault();const d=new FormData(f),m=db.meetings.find(x=>x.id===f.dataset.meeting);
+ else if(f.classList.contains("meetingNotes")){e.preventDefault();if(!isCeo())return;const d=new FormData(f),m=db.meetings.find(x=>x.id===f.dataset.meeting);
   m.notes=d.get("notes");m.decisions=d.get("decisions");save();render();alert("Meeting notes saved.");}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeConnectModal();});
-document.addEventListener("change",e=>{const inp=e.target.closest("[data-avatar-upload]");if(!inp||!inp.files[0])return;
+document.addEventListener("change",e=>{const inp=e.target.closest("[data-avatar-upload]");if(!inp||!inp.files[0]||!isCeo())return;
  const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");const s=Math.min(img.width,img.height);x.drawImage(img,(img.width-s)/2,0,s,s,0,0,256,256);
   const url=c.toDataURL("image/jpeg",0.85);const id=inp.dataset.avatarUpload;
   if(id==="boss")db.bossAvatar=url;else{const w=db.workers.find(v=>v.id===id);if(w)w.avatar=url;}
@@ -1035,6 +1203,13 @@ document.addEventListener("change",e=>{const inp=e.target.closest("[data-avatar-
 addEventListener("hashchange",render);
 render();
 if(backend()&&MoodliSync.signedIn()){(async()=>{try{
-  if(await MoodliSync.pull(db)){const changed=purgeFakeWorkers();localStorage.setItem(KEY,JSON.stringify(db));render();if(changed)await MoodliSync.push(db);}
-  else await MoodliSync.push(db);
+  const pulled=await MoodliSync.pull(db);
+  if(isCeo()){
+   if(pulled===true){const changed=purgeFakeWorkers();localStorage.setItem(KEY,JSON.stringify(db));render();if(changed)await MoodliSync.push(db);}
+   else if(pulled==="empty")await MoodliSync.push(db);
+  }else if(isStaff()){
+   if(pulled==="empty"){backendWaiting=true;db=emptyDb();}
+   else if(pulled===true){backendWaiting=false;purgeFakeWorkers();}
+   localStorage.setItem(KEY,JSON.stringify(db));render();
+  }
  }catch(e){console.warn("Moodli initial sync:",e);}})();}

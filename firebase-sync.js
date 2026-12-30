@@ -4,8 +4,10 @@
    Auth: Firebase Auth email+password via Identity Toolkit REST.
    Data: Cloud Firestore REST, one collection per table:
    workers, tasks, approvals, messages, meetings, presence.
-   Security lives in firestore.rules: only the CEO uid may read/write, so the
-   public apiKey alone grants nothing. */
+   Security lives in firestore.rules: the CEO uid has full access;
+   allowlisted staff uids (config.js staffAllowlist) may read company
+   data and make only targeted writes (own chat messages, own presence,
+   own task status). The public apiKey alone grants nothing. */
 (function(){
  const cfg=window.MOODLI_FIREBASE||{};
  const configured=!!(cfg.apiKey&&cfg.projectId);
@@ -14,6 +16,29 @@
  let session=null;
  try{session=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
  let state=configured?"configured":"local-only";
+
+ /* Identity: CEO is full admin. Staff are accepted only when their
+    Firebase uid is in cfg.staffAllowlist AND the account email matches
+    the allowlisted internal email. Placeholder TODO entries match no real uid,
+    so staff access fails closed until real uid/email pairs are filled
+    in. Identity is always recomputed from config, never trusted from
+    stored session fields. */
+ function identityFor(uid,email){
+   if(!uid)return null;
+   if(cfg.ceoUid&&uid===cfg.ceoUid)
+     return {uid,email:email||"",role:"ceo",workerId:"boss",
+       name:"Boss vyson",jobRole:"CEO / Founder",sender:"Boss vyson (CEO)"};
+   const entry=(cfg.staffAllowlist||{})[uid];
+   if(!entry||!entry.workerId||!entry.email)return null;
+   if(!email||String(email).trim().toLowerCase()!==
+      String(entry.email).trim().toLowerCase())return null;
+   return {uid,email,role:"staff",workerId:entry.workerId,
+     name:entry.name||"",jobRole:entry.role||"",
+     sender:entry.sender||entry.name||""};
+ }
+ const identity=()=>session?identityFor(session.uid,session.email):null;
+ const isCeo=()=>{const i=identity();return !!i&&i.role==="ceo";};
+ const isStaff=()=>{const i=identity();return !!i&&i.role==="staff";};
  let pushTimer=null,pushing=false,pushQueued=false;
 
  const docsBase=()=>"https://firestore.googleapis.com/v1/projects/"+
@@ -36,7 +61,7 @@
    if(/USER_DISABLED/.test(msg))return "This account is disabled.";
    if(/TOO_MANY_ATTEMPTS/.test(msg))return "Too many attempts — wait a bit and retry.";
    if(/PERMISSION_DENIED/.test(msg))
-     return "Firestore denied access — check firestore.rules CEO uid.";
+     return "Firestore denied access — check firestore.rules allowlist.";
    return msg;
  }
  function storeSession(s){
@@ -50,11 +75,13 @@
      encodeURIComponent(cfg.apiKey),
      {method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({email,password,returnSecureToken:true})});
-   if(!cfg.ceoUid||d.localId!==cfg.ceoUid||!d.idToken||!d.refreshToken)
+   const idn=identityFor(d.localId,d.email||email);
+   if(!idn||!d.idToken||!d.refreshToken)
      throw new Error("Access denied."); // fail closed, no detail
    storeSession({id_token:d.idToken,refresh_token:d.refreshToken,uid:d.localId,
      expires_at:Date.now()+((parseInt(d.expiresIn,10)||3600)*1000),
-     email:d.email||email});
+     email:d.email||email,role:idn.role,workerId:idn.workerId,
+     name:idn.name,jobRole:idn.jobRole,sender:idn.sender});
    state="signed-in";
    return session;
  }
@@ -83,12 +110,15 @@
        encodeURIComponent(cfg.apiKey),
        {method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
         body:body.toString()});
-     if(!cfg.ceoUid||(d.user_id&&d.user_id!==cfg.ceoUid)||session.uid!==cfg.ceoUid)
+     const uid=d.user_id||session.uid;
+     const idn=identityFor(uid,session.email);
+     if(!idn||uid!==session.uid)
        {storeSession(null);state="signed-out";return false;}
      storeSession({id_token:d.id_token,refresh_token:d.refresh_token,
-       uid:d.user_id||session.uid,
+       uid,
        expires_at:Date.now()+((parseInt(d.expires_in,10)||3600)*1000),
-       email:session.email});
+       email:session.email,role:idn.role,workerId:idn.workerId,
+       name:idn.name,jobRole:idn.jobRole,sender:idn.sender});
      return true;
    }catch(e){storeSession(null);state="signed-out";return false;}
  }
@@ -183,10 +213,10 @@
  const strip=r=>{const o=Object.assign({},r);delete o._docId;return o;};
 
  async function pull(db){
-   if(!configured||!session||session.uid!==cfg.ceoUid||!(await ensureFresh()))return false;
+   if(!configured||!session||!identity()||!(await ensureFresh()))return false;
    const [workers,tasks,approvals,messages,meetings,presence]=
      await Promise.all(COLLECTIONS.map(listCollection));
-   if(!workers.length&&!tasks.length)return false; // empty backend: caller seeds it
+   if(!workers.length&&!tasks.length)return "empty"; // CEO caller seeds it; staff caller waits, never seeds
    db.workers=workers.map(strip);db.tasks=tasks.map(strip);
    db.approvals=approvals.map(strip);
    db.meetings=meetings.map(m=>({...strip(m),when:m.when_at}));
@@ -205,7 +235,7 @@
    return true;
  }
  async function push(db){
-   if(!configured||!session||session.uid!==cfg.ceoUid)return;
+   if(!configured||!session||!isCeo())return; // full push/prune is CEO-only; staff never call this
    if(pushing){pushQueued=true;return;}
    pushing=true;
    try{
@@ -224,8 +254,50 @@
    finally{pushing=false;if(pushQueued){pushQueued=false;push(db);}}
  }
  function queuePush(db){
-   if(!configured||!session||session.uid!==cfg.ceoUid)return;
+   if(!configured||!session||!isCeo())return; // staff local saves never queue a full push
    clearTimeout(pushTimer);pushTimer=setTimeout(()=>push(db),600);
+ }
+
+ /* Targeted staff writes. Each is a single-document write that
+    firestore.rules independently restricts to the signed-in staff
+    member. Staff have no full-push, prune or seed path. */
+ async function createMessage(msg){
+   const idn=identity();
+   if(!configured||!session||!idn||!(await ensureFresh()))
+     throw new Error("Access denied.");
+   const room=String(msg.room||"");
+   if(!/^(chat|meeting|ceo|steve|trading|store|anoder|startedfi|lounge|worker:[A-Za-z0-9_-]+)$/.test(room))
+     throw new Error("Access denied.");
+   const row={id:String(msg.id),room,sender:idn.sender,kind:"chat",
+     text:String(msg.text||"").slice(0,4000),at_label:String(msg.at_label||"")};
+   if(!row.id||!row.text)throw new Error("Access denied.");
+   await reqJson(docsBase()+"/messages?documentId="+encodeURIComponent(row.id),
+     {method:"POST",headers:authHeaders(),
+      body:JSON.stringify({fields:encodeFields(row)})});
+   return row;
+ }
+ async function updateOwnPresence(status,room){
+   const idn=identity();
+   if(!configured||!session||!idn||idn.role!=="staff"||!(await ensureFresh()))
+     throw new Error("Access denied.");
+   if(!["online","busy","away"].includes(status))throw new Error("Access denied.");
+   if(!["ceo","steve","meeting","trading","store","anoder","startedfi","lounge"].includes(room))
+     throw new Error("Access denied.");
+   await putDoc("presence",idn.workerId,
+     {person_id:idn.workerId,status,room});
+ }
+ async function updateOwnTaskStatus(taskId,status){
+   const idn=identity();
+   if(!configured||!session||!idn||idn.role!=="staff"||!(await ensureFresh()))
+     throw new Error("Access denied.");
+   if(!["doing","review"].includes(status))throw new Error("Access denied.");
+   /* updateMask limits the write to the status field only; rules also
+      require the task to be assigned to this worker and the transition
+      to be todo->doing or doing->review. */
+   await reqJson(docsBase()+"/tasks/"+encodeURIComponent(taskId)+
+     "?updateMask.fieldPaths=status",
+     {method:"PATCH",headers:authHeaders(),
+      body:JSON.stringify({fields:encodeFields({status})})});
  }
 
  window.MoodliSync={
@@ -233,8 +305,11 @@
    get state(){return state},
    get email(){return session?session.email:null},
    get uid(){return session?session.uid:null},
-   signedIn:()=>!!session&&!!cfg.ceoUid&&session.uid===cfg.ceoUid&&!!session.refresh_token,
+   signedIn:()=>!!session&&!!identity()&&!!session.refresh_token,
+   get identity(){return identity()},
+   isCeo,isStaff,
    signIn,sendPasswordReset,signOut,ensureFresh,pull,push,queuePush,
+   createMessage,updateOwnPresence,updateOwnTaskStatus,
    _encode:encode,_decode:decode // exposed for validation tests
  };
 })();
