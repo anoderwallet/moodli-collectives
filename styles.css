@@ -65,7 +65,11 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #ccd8ce;border-ra
 .pubfoot .brand{justify-content:center;color:#fff}
 .pubfoot a{color:#fff;font-weight:700}
 .pubfoot .meta{color:#cfe5d8;padding:22px 10px;margin:0 -10px;font-size:15px;line-height:1.6}
-.pubtop .brand{padding:12px 14px;margin:-12px -6px;min-height:56px;min-width:56px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pubtop{min-height:76px}
+.pubtop .brand{padding:22px 26px;margin:-22px -14px;min-height:76px;min-width:150px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;cursor:pointer}
+[data-gate-logo]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+[data-gate-logo] img{-webkit-user-drag:none;pointer-events:none}
+.herologowrap{display:block;width:fit-content;max-width:100%;padding:26px;margin:-26px -26px -8px;cursor:pointer}
 .loginwrap{display:flex;justify-content:center;padding-top:48px}
 .logincard{width:100%;max-width:380px;padding:24px}
 .loginbrand{color:#01694f;margin-bottom:14px}

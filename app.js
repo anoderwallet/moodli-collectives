@@ -145,8 +145,9 @@ async function setPin(pin){
 async function logout(){gateUntil=0;resetGateTaps();if(backend())await MoodliSync.signOut();sessionStorage.removeItem(SESSION_KEY);location.hash="#home";render();}
 
 /* Hidden entry — logo only, no visible feedback, phone-friendly:
-   5 taps on the header logo (each within 3s of the last, all five
-   inside 10s) opens the sign-in form directly. No footer tap.
+   5 taps on EITHER public logo — the small header logo or the big
+   hero logo (each within 3s of the last, all five inside 15s) —
+   opens the sign-in form directly. No footer tap.
    Accidental taps elsewhere do NOT reset progress — only running
    out of time does. Nothing changes visually until the 5th tap.
    Success unlocks the sign-in form in memory only for 2 minutes;
@@ -159,10 +160,10 @@ document.addEventListener("click",e=>{
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  if(loggedIn()||view==="login")return; // only public pages listen
  if(!e.target.closest||!document.querySelector(".pubtop"))return;
- if(!e.target.closest(".pubtop .brand"))return; // logo only; ignore other taps
+ if(!e.target.closest("[data-gate-logo]"))return; // either logo only; ignore other taps
  e.preventDefault(); // logo taps never navigate
  const now=Date.now();
- if(gateTaps&&(now-gateLast>3000||now-gateFirst>10000))resetGateTaps(); // stale: this tap starts a fresh count
+ if(gateTaps&&(now-gateLast>3000||now-gateFirst>15000))resetGateTaps(); // stale: this tap starts a fresh count
  if(!gateTaps)gateFirst=now;
  gateTaps++;gateLast=now;
  if(gateTaps>=5){resetGateTaps();gateUntil=now+120000;location.hash="#login";render();}
@@ -752,7 +753,7 @@ const brand=(variant)=>variant==="green"
  :`<img class="brandlogo" src="logo-white.png" alt="Moodli Financial Foundation"><span class="brandsub">COLLECTIVES</span>`;
 function publicShell(inner){
  return `<header class="topbar pubtop">
-   <a class="brand" href="#home">${brand()}</a>
+   <a class="brand" href="#home" data-gate-logo aria-label="Moodli Collectives home">${brand()}</a>
    <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
    ${themeBtn()}
   </header>${inner}
@@ -766,7 +767,7 @@ function publicShell(inner){
 function homePage(){
  return publicShell(`<main class="pubmain">
   <section class="hero">
-   <img class="herologo" src="logo.png" alt="Moodli Financial Foundation"><p class="eyebrow">MOODLI COLLECTIVES</p>
+   <div class="herologowrap" data-gate-logo><img class="herologo" src="logo.png" alt="Moodli Financial Foundation" draggable="false"></div><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Many businesses.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the one company behind our businesses — AnaCo, xyzstreettools, Startedfi and more to come. Digital businesses built lean, run daily, and improved in the open.</p>
    <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a></div>
