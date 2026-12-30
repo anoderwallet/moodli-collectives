@@ -988,7 +988,8 @@ const INNER_VIEWS=["dashboard","office","workers","tasks","approvals","chat","de
 function render(){
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  const root=$("#root");
- if(view==="login"&&!loggedIn()){
+ if(view==="login"){
+  if(loggedIn()){location.hash="#dashboard";return;}
   root.innerHTML=loginPage();bind();window.scrollTo(0,0);return;}
  const isRoom=view.startsWith("room-")&&ROOMS.some(r=>r.id===view.slice(5));
  const isWorker=view.startsWith("worker-")&&db.workers.some(w=>w.id===view.slice(7));
