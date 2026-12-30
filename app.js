@@ -3,8 +3,8 @@ const KEY="moodli-collectives-v1";
 const DEPTS=["Management","Dev","Trading","Support/Sales","Sales/Content","Tracker/Data","Store (XYZ)","Wallet (Anoder)","Startedfi"];
 const seed={
  workers:[
-  {id:"w1",name:"Steve",role:"Manager",dept:"Management",avatar:"avatar-steve.jpg",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
-  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg?v=darling2",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
+  {id:"w1",name:"Steve",role:"Manager",dept:"Management",avatar:"avatar-steve.jpg?v=natural1",status:"active",conn:"active",drive:"",note:"Handles all workers, assigns jobs, reports to CEO. Replaceable via Drive handover log."},
+  {id:"w-darling",name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",avatar:"avatar-darling.jpg?v=natural1",status:"active",conn:"connected",drive:"",note:"Real connected Muse. Leads creative production: scripts, hooks, promo packs, content and QC. Steve bridges tasks and chat here."}
  ],
  tasks:[
   {id:"t2",title:"Weekly security review — store + Anoder",worker:"w1",dept:"Management",status:"review",priority:"normal",note:"Zero Critical/High bar. CEO approval needed."},
@@ -61,10 +61,12 @@ function purgeFakeWorkers(){
   darling.id="w-darling";
  }
  Object.assign(darling,{name:"Darling",role:"Creative Production Lead",dept:"Sales/Content",status:"active",conn:"connected"});
- /* Official Muse avatar (headshot) — upgrade any stored old/generic
+ /* Formal portrait avatar — upgrade any stored old/generic
     avatar file ref so phones don't keep the cached wrong image.
     A custom uploaded avatar (data URL) is preserved. */
- if(!darling.avatar||/^avatar-darling\.jpg/.test(darling.avatar))darling.avatar="avatar-darling.jpg?v=darling2";
+ if(!darling.avatar||/^avatar-darling\.jpg/.test(darling.avatar))darling.avatar="avatar-darling.jpg?v=natural1";
+ const steve=db.workers.find(w=>w.id==="w1");
+ if(steve&&(!steve.avatar||/^avatar-steve\.jpg/.test(steve.avatar)))steve.avatar="avatar-steve.jpg?v=natural1";
  if(!darling.note)darling.note=seed.workers[1].note;
  if(darling.drive===undefined)darling.drive="";
  db.tasks=(db.tasks||[]).filter(t=>!fakeIds.has(t.worker)&&t.id!=="t1"&&t.id!=="t4"&&!/trading muse/i.test((t.title||"")+" "+(t.note||"")));
@@ -99,8 +101,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
-const AVATAR_DEFAULTS={w1:"avatar-steve.jpg","w-darling":"avatar-darling.jpg?v=darling2"};
-function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
+const AVATAR_DEFAULTS={w1:"avatar-steve.jpg?v=natural1","w-darling":"avatar-darling.jpg?v=natural1"};
+function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"avatar-vys.jpg?v=natural1";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
 function avatarHtml(x,cls="avatar"){const src=avatarSrc(x);return src?`<span class="${cls} photo"><img src="${esc(src)}" alt="${esc(x.name)}"></span>`:`<span class="${cls} ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>`;}
 function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
 const STATUSES=["todo","doing","review","done"];
@@ -795,11 +797,11 @@ function homePage(){
     <p>New businesses are being built inside the house and will join this list as they launch.</p></article>
   </div></div></section>
   <section id="team"><h2 class="pubh">Our team</h2><div class="companygrid">
-   <article class="card"><div class="avatar ceoav" aria-hidden="true">VG</div><h3>VYS group</h3><span class="pill">CEO / Founder</span>
+   <article class="card"><div class="avatar photo"><img src="avatar-vys.jpg?v=natural1" alt="VYS group"></div><h3>VYS group</h3><span class="pill">CEO / Founder</span>
     <p>Founded Moodli Collectives and leads the house — final word on every business, branch and hire.</p></article>
-   <article class="card"><div class="avatar photo"><img src="avatar-steve.jpg" alt="Steve Carter"></div><h3>Steve Carter</h3><span class="pill">Manager</span>
+   <article class="card"><div class="avatar photo"><img src="avatar-steve.jpg?v=natural1" alt="Steve Carter"></div><h3>Steve Carter</h3><span class="pill">Manager</span>
     <p>Runs the team day to day — assigns the work, keeps every business moving, and reports to the CEO.</p></article>
-   <article class="card"><div class="avatar photo"><img src="avatar-darling.jpg?v=darling2" alt="Darling Rose"></div><h3>Darling Rose</h3><span class="pill">Creative Production Lead</span>
+   <article class="card"><div class="avatar photo"><img src="avatar-darling.jpg?v=natural1" alt="Darling Rose"></div><h3>Darling Rose</h3><span class="pill">Creative Production Lead</span>
     <p>Leads creative production — scripts, hooks, promo content and quality checks across our businesses.</p></article>
   </div>
   <p class="meta" style="margin-top:12px">And growing — development, trading, support &amp; sales, content and data roles are joining the house.</p></section>
