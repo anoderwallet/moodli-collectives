@@ -506,12 +506,81 @@ function plan2d(){
  }).join("")}<div class="planzone courtyard"><span class="planlabel">COURTYARD</span><span class="meta">🌳 Break + gist space</span></div></div>`;
 }
 
+/* ===== Office departments (shared by 3D model + 2D list) ===== */
+const EXACT_ZONES=[
+ {id:"ceo",label:"CEO Executive Suite",room:"ceo",x:3.5,y:41,w:19,h:23,desc:"Boss vyson's executive suite. Approvals, decisions, final word.",seats:[{person:"boss"}]},
+ {id:"dev",label:"Development & Engineering Department",dept:"Dev",x:12.5,y:14,w:26,h:25,desc:"2 developer seats — builds and maintains every Moodli product.",seats:2},
+ {id:"marketing",label:"Marketing & Advertising Department",dept:"Sales/Content",seatIdx:1,x:49,y:9,w:19,h:25,desc:"Second Sales/Content seat — ads, campaigns and growth.",seats:1},
+ {id:"content",label:"Content & Creative Development Department",dept:"Sales/Content",seatIdx:0,x:67.5,y:19,w:17,h:20,desc:"Darling's studio — scripts, hooks, promo packs, content and QC.",seats:1},
+ {id:"data",label:"Analysis & Data Science Department",dept:"Tracker/Data",x:83.5,y:33,w:15,h:19,desc:"Tracker / Data Analyst seat — numbers, reports, what is working.",seats:1},
+ {id:"support",label:"Support & Sales Department",dept:"Support/Sales",x:75,y:47,w:20,h:22,desc:"Support / Sales seat — customers looked after, sales closed.",seats:1},
+ {id:"additional",label:"Additional Departments",room:"trading",dept:"Trading",x:40,y:67,w:33,h:24,desc:"Trading floor — 2 trader seats. Steve teaches the Maven way here.",seats:2},
+ {id:"reception",label:"Front Entrance & Reception",room:"lounge",x:22.5,y:54,w:23,h:24,desc:"Front entrance and reception. Guests and new Muses land here first.",seats:0},
+ {id:"meeting",label:"Meeting Room",room:"meeting",x:0,y:0,w:0,h:0,desc:"Schedule, agenda, notes and decisions. Everyone meets here.",seats:0},
+ {id:"manager",label:"Manager's Office",room:"steve",x:37,y:40,w:14,h:16,desc:"Steve's office. Jobs assigned, workers handled, reports to the CEO.",seats:[{person:"w1"}],pinOnly:true}
+];
+let selectedOfficeZone="ceo";
+const exactZone=id=>EXACT_ZONES.find(z=>z.id===id)||EXACT_ZONES[0];
+function zoneDetail(z){
+ const seats=zoneSeats(z);
+ const desks=seats.length?`<div class="deskrow zonedesks">${seats.map(p=>p?deskHtml(p):deskHtml({id:`vacancy-${z.id}`,name:"Vacancy",role:`${VACANCY_ROLE[z.dept]||z.label} seat`,vacancy:true})).join("")}</div>`
+  :`<p class="meta">Shared space — no fixed desks here.</p>`;
+ const enter=z.room?`<a class="btn" href="#room-${z.room}">Enter room →</a>`:`<a class="btn" href="#workers">See workers →</a>`;
+ const talk=z.room?`<button type="button" class="btn ghost" data-voice-talk="room:${z.room}">🎙 Talk here</button>`
+  :seats.find(Boolean)?`<button type="button" class="btn ghost" data-voice-talk="worker:${seats.find(Boolean).id}">🎙 Talk</button>`
+  :`<button type="button" class="btn ghost" data-voice-talk="office:hq">🎙 Talk</button>`;
+ return `<section class="card zonedetail" aria-live="polite">
+  <div class="name">${esc(z.label)}</div><p class="meta">${esc(z.desc)}</p>${desks}
+  <div class="btnrow">${enter}${talk}<button type="button" class="btn ghost" data-voice-listen="${z.room?"room:"+z.room:"office:hq"}">🔊 Listen</button></div>
+ </section>`;
+}
+function exactList2d(){
+ const z=exactZone(selectedOfficeZone);
+ return `<div class="exactlist">${EXACT_ZONES.map(v=>{
+  const seats=zoneSeats(v);
+  return `<button type="button" class="card row exactrow ${v.id===z.id?"selected":""}" data-office-zone="${v.id}">
+   <span class="grow"><span class="name">${esc(v.label)}</span>
+   <span class="meta" style="display:block">${seats.length?seats.map(p=>p?esc(p.name):"Vacancy").join(" · "):"Shared space"}</span></span><span>›</span></button>`;
+ }).join("")}</div>${zoneDetail(z)}`;
+}
+
+/* ===== Real 3D model office (Three.js) ===== */
+function modelSeatPerson(p,zone){
+ if(!p)return {vacancy:true,name:"Vacancy",role:""};
+ return {name:p.name,role:p.id==="boss"?"CEO / Founder":p.role,avatar:avatarSrc(p),
+  initials:initials(p.name),gold:p.id==="boss",presence:db.presence[p.id]||"away"};
+}
+function modelOfficeData(){
+ const zones={};
+ EXACT_ZONES.forEach(z=>{zones[z.id]={seats:zoneSeats(z).map(p=>modelSeatPerson(p,z))};});
+ return {zones,selected:selectedOfficeZone};
+}
+function modelOffice(){
+ const z=exactZone(selectedOfficeZone);
+ return `<div class="modelwrap">
+  <div id="office3d" class="office3d" aria-label="Moodli HQ interactive 3D office model"></div>
+  <div class="modelbar"><span>🖱 Drag to rotate · pinch / scroll to zoom · tap a department</span>
+  <button type="button" class="btn small ghost" data-office-reset>⟲ Reset view</button></div>
+  <p class="exactcaption">MOODLI HQ — real 3D model, not a picture</p>
+  <div id="zoneDetailWrap">${zoneDetail(z)}</div>
+ </div>`;
+}
+function initOffice3D(){
+ const el=document.getElementById("office3d");
+ if(!el||!window.MoodliOffice3D)return;
+ MoodliOffice3D.init(el,modelOfficeData(),id=>{
+  selectedOfficeZone=id;
+  const wrap=document.getElementById("zoneDetailWrap");
+  if(wrap)wrap.innerHTML=zoneDetail(exactZone(id));
+ });
+}
+
 views.office=function(){
  const m=officeMode();
  return `${pageHead("Office","Moodli HQ — everybody has a desk. Steve and Darling are in, boss.")}
  ${officeModeToggle()}
  <div class="hq mode-${m}"><div class="hqsign"><img src="logo-white.png" alt="Moodli"><span>MOODLI HQ · ${people().length} people · 8 worker seats + Steve</span></div>
- ${m==="3d"?isoBuilding():plan2d()}
+ ${m==="3d"?modelOffice():exactList2d()}
  <h2 class="hqroomshead">Rooms — tap to enter</h2>
  <div class="roomlist">${ROOMS.map(r=>{const occ=occupants(r.id),ts=roomTasks(r);
   return `<a class="card row tapcard" href="#room-${r.id}"><span class="roomemoji">${(ROOM_SCENE[r.id]||"🏢").split(" ")[0]}</span>
@@ -703,6 +772,8 @@ function render(){
  const badge=$("#apprBadge");if(badge)badge.textContent=n||"";
  window.scrollTo(0,0);
  bind();
+ if(view==="office"&&officeMode()==="3d")initOffice3D();
+ else if(window.MoodliOffice3D)MoodliOffice3D.dispose();
 }
 function bind(){
  const lf=$("#loginForm");if(lf)lf.onsubmit=async e=>{e.preventDefault();
@@ -806,6 +877,9 @@ function voiceTalk(target){
 }
 document.addEventListener("click",e=>{
  const t=e.target;
+ const zoneBtn=t.closest("[data-office-zone]");
+ if(zoneBtn){selectedOfficeZone=zoneBtn.dataset.officeZone;render();return;}
+ if(t.closest("[data-office-reset]")){if(window.MoodliOffice3D)MoodliOffice3D.resetView();return;}
  const modeBtn=t.closest("[data-office-mode]");
  if(modeBtn){try{localStorage.setItem(OFFICE_MODE_KEY,modeBtn.dataset.officeMode)}catch(err){}render();return;}
  const talkBtn=t.closest("[data-voice-talk]");
