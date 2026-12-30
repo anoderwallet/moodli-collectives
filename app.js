@@ -143,7 +143,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const workerName=id=>(db.workers.find(w=>w.id===id)||{}).name||"Unassigned";
 const initials=n=>n.split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
-const AVATAR_DEFAULTS={w1:"avatar-steve.jpg?v=natural1","w-darling":"avatar-darling.jpg?v=natural1"};
+const AVATAR_DEFAULTS={w1:"avatar-steve.jpg?v=natural1","w-darling":"avatar-darling.jpg?v=natural1","w-david":"avatar-david.jpg?v=formal1","w-king":"avatar-king.jpg?v=formal1","w-maria":"avatar-maria.jpg?v=formal1"};
 function avatarSrc(x){if(!x)return"";if(x.id==="boss")return db.bossAvatar||"avatar-vys.jpg?v=natural1";const w=db.workers.find(v=>v.id===x.id);return (w&&w.avatar)||AVATAR_DEFAULTS[x.id]||"";}
 function avatarHtml(x,cls="avatar"){const src=avatarSrc(x);return src?`<span class="${cls} photo"><img src="${esc(src)}" alt="${esc(x.name)}"></span>`:`<span class="${cls} ${x.id==="boss"?"ceoav":""}">${initials(x.name)}</span>`;}
 function msgAvatar(from){const id=/boss|ceo/i.test(from)?"boss":/steve/i.test(from)?"w1":/darling/i.test(from)?"w-darling":/david/i.test(from)?"w-david":/king/i.test(from)?"w-king":/maria/i.test(from)?"w-maria":"";return id?avatarHtml(personById(id)):`<span class="avatar">${initials(from)}</span>`;}
