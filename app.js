@@ -760,13 +760,13 @@ const brand=(variant)=>variant==="green"
 function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home">${brand()}</a>
-   <nav class="pubnav"><a href="#home">Home</a><a href="#companies">Companies</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+   <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
    ${themeBtn()}
   </header>${inner}
   <footer class="pubfoot" id="contact">
    <div class="brand footbrand">${brand()}</div>
-   <p>Moodli Collectives — building digital products from Nigeria, for the world.</p>
-   <p><a href="mailto:anoderwallet@gmail.com">anoderwallet@gmail.com</a></p>
+   <p>Moodli Collectives — building digital businesses from Nigeria, for the world.</p>
+   <p>hello@moodlicollectives.com</p>
    <p class="meta">© ${new Date().getFullYear()} Moodli Collectives · AnaCo · xyzstreettools · Startedfi</p>
   </footer>`;
 }
@@ -774,28 +774,42 @@ function homePage(){
  return publicShell(`<main class="pubmain">
   <section class="hero">
    <img class="herologo" src="logo.png" alt="Moodli Financial Foundation"><p class="eyebrow">MOODLI COLLECTIVES</p>
-   <h1>One house.<br>Three companies.<br>Built to grow.</h1>
-   <p class="lead">Moodli Collectives is the parent company behind AnaCo, xyzstreettools and Startedfi — digital products built lean, run daily, and improved in the open.</p>
-   <div class="btnrow"><a class="btn" href="#companies">See our companies</a><a class="btn ghost" href="#about">About us</a></div>
+   <h1>One house.<br>Many businesses.<br>Built to grow.</h1>
+   <p class="lead">Moodli Collectives is the one company behind our businesses — AnaCo, xyzstreettools, Startedfi and more to come. Digital businesses built lean, run daily, and improved in the open.</p>
+   <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a></div>
   </section>
-  <section id="companies"><h2 class="pubh">Our companies</h2><div class="companygrid">
+  <section id="businesses"><h2 class="pubh">Our businesses</h2><div class="companygrid">
    <article class="card company"><span class="pill">Wallet · Games</span><h3>AnaCo</h3>
     <p>A gaming and crypto wallet app — play, hold and move digital money from one clean app. Non-custodial: your keys stay on your device.</p>
     <a href="https://anoderwallet.vercel.app" target="_blank" rel="noopener">Visit AnaCo →</a></article>
+   <article class="card company"><span class="pill">Seller platform</span><h3>Startedfi</h3>
+    <p>Start something: a platform where anyone can open their own digital store, set their markup and sell — delivery handled automatically.</p>
+    <a href="https://startedfi.vercel.app" target="_blank" rel="noopener">Visit Startedfi →</a></article>
+  </div>
+  <div class="btnrow" style="margin-top:12px"><button class="btn ghost" type="button" id="seeMoreBiz" aria-expanded="false" aria-controls="moreBiz">See more</button></div>
+  <div id="moreBiz" hidden><div class="companygrid" style="margin-top:12px">
    <article class="card company"><span class="pill">Digital tools store</span><h3>xyzstreettools</h3>
     <p>Our everyday earner: OTP numbers, social boosting, coins and digital tools with fast delivery, paid by transfer or crypto.</p>
     <a href="https://xyzstreettools.vercel.app" target="_blank" rel="noopener">Visit the store →</a></article>
-   <article class="card company"><span class="pill">Seller platform</span><h3>Startedfi</h3>
-    <p>Start something: a platform where anyone can open a digital-products store, set their markup and sell — delivery handled automatically.</p>
-    <a href="https://startedfi.vercel.app" target="_blank" rel="noopener">Visit Startedfi →</a></article>
-  </div></section>
+   <article class="card company"><span class="pill">Coming soon</span><h3>More businesses</h3>
+    <p>New businesses are being built inside the house and will join this list as they launch.</p></article>
+  </div></div></section>
+  <section id="team"><h2 class="pubh">Our team</h2><div class="companygrid">
+   <article class="card"><div class="avatar ceoav" aria-hidden="true">VG</div><h3>VYS group</h3><span class="pill">CEO / Founder</span>
+    <p>Founded Moodli Collectives and leads the house — final word on every business, branch and hire.</p></article>
+   <article class="card"><div class="avatar photo"><img src="avatar-steve.jpg" alt="Steve Carter"></div><h3>Steve Carter</h3><span class="pill">Manager</span>
+    <p>Runs the team day to day — assigns the work, keeps every business moving, and reports to the CEO.</p></article>
+   <article class="card"><div class="avatar photo"><img src="avatar-darling.jpg?v=darling2" alt="Darling Rose"></div><h3>Darling Rose</h3><span class="pill">Creative Production Lead</span>
+    <p>Leads creative production — scripts, hooks, promo content and quality checks across our businesses.</p></article>
+  </div>
+  <p class="meta" style="margin-top:12px">And growing — development, trading, support &amp; sales, content and data roles are joining the house.</p></section>
   <section id="about"><h2 class="pubh">What we do</h2><div class="companygrid">
-   <div class="card"><div class="name">Build</div><p class="meta">We ship real products — stores, wallets, platforms — and keep improving them from daily use, not guesswork.</p></div>
-   <div class="card"><div class="name">Run</div><p class="meta">Every company is operated day to day: customers served, security checked, numbers watched.</p></div>
-   <div class="card"><div class="name">Grow</div><p class="meta">Profits and lessons from one company feed the next. Small, steady, compounding.</p></div>
+   <div class="card"><div class="name">Build</div><p class="meta">We build real businesses — stores, wallets, platforms — and keep improving them from daily use, not guesswork.</p></div>
+   <div class="card"><div class="name">Run</div><p class="meta">Every business is operated day to day: customers served, security checked, numbers watched.</p></div>
+   <div class="card"><div class="name">Grow</div><p class="meta">Profits and lessons from one business feed the next. Small, steady, compounding.</p></div>
   </div>
   <div class="card aboutcard"><div class="name">About Moodli Collectives</div>
-   <p class="meta">Founded and led by Boss vyson, CEO. Moodli Collectives is the umbrella and foundation for our companies — one team, shared standards, separate products. Security first, no shortcuts with customer money, and every product has to earn its place.</p></div>
+   <p class="meta">Founded and led by VYS group, CEO. Moodli Collectives is the one company, and the umbrella and foundation for all our businesses — one team, shared standards, separate branches. Security first, no shortcuts with customer money, and every branch has to earn its place.</p></div>
   </section>
  </main>`);
 }
@@ -852,6 +866,7 @@ function render(){
  else if(window.MoodliOffice3D)MoodliOffice3D.dispose();
 }
 function bind(){
+ const smb=$("#seeMoreBiz");if(smb)smb.onclick=()=>{const m=$("#moreBiz");const open=m.hidden;m.hidden=!open;smb.setAttribute("aria-expanded",String(open));smb.textContent=open?"See less":"See more";};
  const lf=$("#loginForm");if(lf)lf.onsubmit=async e=>{e.preventDefault();
   const f=new FormData(lf);
   if(backend()){
