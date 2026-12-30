@@ -773,7 +773,7 @@ const brand=(variant)=>variant==="green"
 function publicShell(inner){
  return `<header class="topbar pubtop">
    <a class="brand" href="#home" aria-label="Moodli Collectives home">${brand()}</a>
-   <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+   <nav class="pubnav"><a href="#home">Home</a><a href="#businesses">Businesses</a><a href="#team">Team</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#login"><b>Login</b></a></nav>
    ${themeBtn()}
   </header>${inner}
   <footer class="pubfoot" id="contact">
@@ -789,7 +789,7 @@ function homePage(){
    <div class="herologowrap"><img class="herologo" src="logo.png" alt="Moodli Financial Foundation" draggable="false"></div><p class="eyebrow">MOODLI COLLECTIVES</p>
    <h1>One house.<br>Many businesses.<br>Built to grow.</h1>
    <p class="lead">Moodli Collectives is the one company behind our businesses — AnaCo, xyzstreettools, Startedfi and more to come. Digital businesses built lean, run daily, and improved in the open.</p>
-   <div class="btnrow"><a class="btn" href="#businesses" data-gate="businesses">See our businesses</a><a class="btn ghost" href="#about" data-gate="about">About us</a></div>
+   <div class="btnrow"><a class="btn" href="#businesses">See our businesses</a><a class="btn ghost" href="#about">About us</a><a class="btn ghost" href="#login">Login</a></div>
   </section>
   <section id="businesses"><h2 class="pubh">Our businesses</h2><div class="companygrid">
    <article class="card company"><span class="pill">Wallet · Games</span><h3>AnaCo</h3>
@@ -861,7 +861,6 @@ function render(){
  const view=(location.hash.replace("#","")||"home").split("?")[0];
  const root=$("#root");
  if(view==="login"&&!loggedIn()){
-  if(!gateOpen()){location.hash="#home";return;} // direct visit stays locked
   root.innerHTML=loginPage();bind();window.scrollTo(0,0);return;}
  const isRoom=view.startsWith("room-")&&ROOMS.some(r=>r.id===view.slice(5));
  const isWorker=view.startsWith("worker-")&&db.workers.some(w=>w.id===view.slice(7));
